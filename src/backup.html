@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Backup & Restore — KOR SUKSIS</title>
+  <link rel="icon" type="image/x-icon" href="favicon.ico">
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32x32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="assets/icons/favicon-16x16.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div class="layout">
+  <div id="sidebar-container"></div>
+  <div class="content">
+    <div class="page">
+
+      <div class="page-header">
+        <div class="page-title">Backup & Restore</div>
+        <div class="page-sub">Eksport dan import data untuk berkongsi antara unit</div>
+      </div>
+
+      <div class="alert alert-warning">
+        <svg viewBox="0 0 24 24"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+        Fail backup mengandungi maklumat sensitif pelajar. Simpan dengan selamat dan jangan kongsi secara terbuka.
+      </div>
+
+      <!-- Export -->
+      <div class="card">
+        <div class="card-title">
+          <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          Export Data
+        </div>
+        <p style="font-size:13px;color:var(--text2);margin-bottom:16px;line-height:1.6">
+          Muat turun semua data (pelajar, latihan, kehadiran, tetapan) sebagai fail JSON.
+          Hantar kepada unit lain melalui WhatsApp atau USB.
+        </p>
+        <div id="export-stats" style="margin-bottom:16px"></div>
+        <button class="btn btn-primary" onclick="doExport()">
+          <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          Export Backup
+        </button>
+      </div>
+
+      <!-- Import -->
+      <div class="card">
+        <div class="card-title">
+          <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+          Import Data
+        </div>
+        <p style="font-size:13px;color:var(--text2);margin-bottom:16px;line-height:1.6">
+          Muat naik fail backup JSON untuk memulihkan data. <strong>Amaran: Ini akan menggantikan semua data semasa.</strong>
+        </p>
+        <div class="field" style="max-width:400px;margin-bottom:16px">
+          <label>Pilih fail backup (.json)</label>
+          <input type="file" id="import-file" accept=".json" onchange="previewImport(this)">
+        </div>
+        <div id="import-preview" style="display:none;margin-bottom:16px;padding:12px;background:var(--surface2);border-radius:var(--radius);font-size:12px"></div>
+        <button class="btn btn-gold" id="import-btn" onclick="doImport()" disabled>
+          <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+          Import & Ganti Data
+        </button>
+      </div>
+
+      <!-- Danger zone -->
+      <div class="card" style="border-color:var(--red)">
+        <div class="card-title" style="color:var(--red)">
+          <svg viewBox="0 0 24 24"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/></svg>
+          Zon Bahaya
+        </div>
+        <p style="font-size:13px;color:var(--text2);margin-bottom:16px">
+          Padam semua data dalam sistem. Tindakan ini tidak boleh dibatalkan. Pastikan anda telah export backup terlebih dahulu.
+        </p>
+        <button class="btn btn-danger" onclick="clearAllData()">
+          <svg viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>
+          Padam Semua Data
+        </button>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- Confirm import modal -->
+<div class="modal-bg" id="modal-import">
+  <div class="modal">
+    <div class="modal-title">Sahkan Import<button class="modal-close" onclick="closeModal('modal-import')">×</button></div>
+    <p style="font-size:13px;color:var(--text2);margin-bottom:20px">Ini akan <strong>menggantikan semua data semasa</strong> dengan data dari fail backup. Teruskan?</p>
+    <div class="btn-row">
+      <button class="btn btn-gold" id="confirm-import-btn">Ya, Import Sekarang</button>
+      <button class="btn btn-ghost" onclick="closeModal('modal-import')">Batal</button>
+    </div>
+  </div>
+</div>
+
+<!-- Confirm clear modal -->
+<div class="modal-bg" id="modal-clear">
+  <div class="modal">
+    <div class="modal-title">Padam Semua Data<button class="modal-close" onclick="closeModal('modal-clear')">×</button></div>
+    <p style="font-size:13px;color:var(--text2);margin-bottom:20px">Adakah anda <strong>pasti</strong> mahu memadam semua data? Ini tidak boleh dibatalkan.</p>
+    <div class="btn-row">
+      <button class="btn btn-danger" id="confirm-clear-btn">Ya, Padam Semua</button>
+      <button class="btn btn-ghost" onclick="closeModal('modal-clear')">Batal</button>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+  import { renderSidebar, initSidebar } from './js/sidebar.js'
+  import { Backup, Stats } from './js/db.js'
+  import { toast } from './js/ui.js'
+  import { guardPage } from './js/auth.js'
+  guardPage()
+
+  document.getElementById('sidebar-container').innerHTML = renderSidebar('backup')
+  initSidebar()
+
+  let pendingImportFile = null
+
+  function loadStats() {
+    const s = Stats.get()
+    document.getElementById('export-stats').innerHTML = `
+      <div style="display:flex;gap:10px;flex-wrap:wrap">
+        <span class="badge badge-blue">${s.jumlahPelajar} pelajar</span>
+        <span class="badge badge-green">${s.jumlahLatihan} sesi latihan</span>
+        <span class="badge badge-gold">${s.jumlahKelompok} kelompok</span>
+      </div>`
+  }
+
+  window.doExport = function() {
+    Backup.export()
+    toast('Backup berjaya dieksport!')
+  }
+
+  window.previewImport = function(input) {
+    const file = input.files[0]
+    if (!file) return
+    pendingImportFile = file
+
+    const reader = new FileReader()
+    reader.onload = (e) => {
+      try {
+        const data = JSON.parse(e.target.result)
+        const preview = document.getElementById('import-preview')
+        preview.style.display = 'block'
+        preview.innerHTML = `
+          <strong>Fail:</strong> ${file.name}<br>
+          <strong>Dieksport pada:</strong> ${data.exportedAt ? new Date(data.exportedAt).toLocaleString('ms-MY') : 'Tidak diketahui'}<br>
+          <strong>Kandungan:</strong>
+          ${data.pelajar?.length || 0} pelajar,
+          ${data.latihan?.length || 0} sesi latihan,
+          ${data.kehadiran?.length || 0} rekod kehadiran
+        `
+        document.getElementById('import-btn').disabled = false
+      } catch {
+        toast('Fail tidak sah. Sila pilih fail backup yang betul.', 'error')
+        document.getElementById('import-btn').disabled = true
+        document.getElementById('import-preview').style.display = 'none'
+      }
+    }
+    reader.readAsText(file)
+  }
+
+  window.doImport = function() {
+    if (!pendingImportFile) return
+    document.getElementById('modal-import').classList.add('open')
+    document.getElementById('confirm-import-btn').onclick = async () => {
+      try {
+        await Backup.import(pendingImportFile)
+        closeModal('modal-import')
+        loadStats()
+        toast('Data berjaya diimport!')
+        document.getElementById('import-file').value = ''
+        document.getElementById('import-preview').style.display = 'none'
+        document.getElementById('import-btn').disabled = true
+        pendingImportFile = null
+      } catch (err) {
+        toast('Ralat import: ' + err.message, 'error')
+      }
+    }
+  }
+
+  window.clearAllData = function() {
+    document.getElementById('modal-clear').classList.add('open')
+    document.getElementById('confirm-clear-btn').onclick = () => {
+      Backup.clear()
+      closeModal('modal-clear')
+      loadStats()
+      toast('Semua data telah dipadam.')
+    }
+  }
+
+  window.closeModal = function(id) {
+    document.getElementById(id)?.classList.remove('open')
+  }
+
+  loadStats()
+</script>
+</body>
+</html>

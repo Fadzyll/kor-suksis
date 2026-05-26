@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Kehadiran — KOR SUKSIS</title>
+  <link rel="icon" type="image/x-icon" href="favicon.ico">
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32x32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="assets/icons/favicon-16x16.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div class="layout">
+  <div id="sidebar-container"></div>
+  <div class="content">
+    <div class="page">
+
+      <div class="page-header">
+        <div class="page-title">Rekod Kehadiran</div>
+        <div class="page-sub">Tandakan kehadiran pelajar bagi setiap sesi latihan</div>
+      </div>
+
+      <!-- Month selector -->
+      <div class="month-bar">
+        <label>Bulan:</label>
+        <select id="att-bulan" onchange="renderKehadiran()"></select>
+        <label>Tahun:</label>
+        <input type="number" id="att-tahun" min="2020" max="2099" style="width:80px" onchange="renderKehadiran()">
+        <span id="att-summary" style="font-size:12px;color:#93c5fd;margin-left:auto"></span>
+        <button class="btn btn-primary" style="margin-left:8px;padding:6px 14px;font-size:12px" onclick="janaRekodKehadiran()">
+          <svg viewBox="0 0 24 24" style="width:13px;height:13px;stroke:currentColor;fill:none;vertical-align:-2px;margin-right:4px"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+          Jana PDF Kehadiran
+        </button>
+      </div>
+
+      <div id="kehadiran-content"></div>
+
+    </div>
+  </div>
+</div>
+
+<script type="module">
+  import { renderSidebar, initSidebar } from './js/sidebar.js'
+  import { Pelajar, Latihan, Kehadiran, Tetapan } from './js/db.js'
+  import { toast, bulanOptions, currentBulan, currentTahun, formatTarikh, getDaysInMonth } from './js/ui.js'
+  import { jsPDF } from 'jspdf'
+  import { guardPage } from './js/auth.js'
+  guardPage()
+
+  document.getElementById('sidebar-container').innerHTML = renderSidebar('kehadiran')
+  initSidebar()
+
+  const bulanSel = document.getElementById('att-bulan')
+  const tahunSel = document.getElementById('att-tahun')
+  bulanSel.innerHTML = bulanOptions(currentBulan())
+  tahunSel.value = currentTahun()
+
+  window.renderKehadiran = function() {
+    const bulan = bulanSel.value
+    const tahun = tahunSel.value
+    const sesi  = Latihan.getByBulan(bulan, tahun)
+    const semua = Pelajar.getAll()
+    const cfg   = Tetapan.get()
+    const content = document.getElementById('kehadiran-content')
+
+    if (!sesi.length && !semua.length) {
+      content.innerHTML = `<div class="empty">
+        <svg viewBox="0 0 24 24"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+        <p>Tiada pelajar atau sesi latihan untuk ${bulan} ${tahun}.<br>Sila tambah pelajar dan sesi latihan terlebih dahulu.</p>
+      </div>`
+      document.getElementById('att-summary').textContent = ''
+      return
+    }
+
+    if (!sesi.length) {
+      content.innerHTML = `<div class="empty">
+        <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+        <p>Tiada sesi latihan untuk ${bulan} ${tahun}.<br>Sila tambah sesi latihan di halaman Latihan.</p>
+      </div>`
+      document.getElementById('att-summary').textContent = ''
+      return
+    }
+
+    // Total attendance summary
+    let totalHadir = 0
+    sesi.forEach(s => { totalHadir += Kehadiran.countBySesi(s.id) })
+    document.getElementById('att-summary').textContent =
+      `${sesi.length} sesi · ${semua.length} pelajar`
+
+    content.innerHTML = sesi.map(s => {
+      const hadirCount = Kehadiran.countBySesi(s.id)
+      const elaun = s.jumlahJam * (cfg.kadar || 8)
+
+      const rows = semua.map(p => {
+        const hadir = Kehadiran.isHadir(p.id, s.id)
+        return `
+        <div class="att-row">
+          <div>
+            <strong style="font-size:13px">${p.nama}</strong>
+            <small style="color:var(--text3);margin-left:6px">${p.kelompok || ''}</small>
+          </div>
+          <div style="font-size:12px;color:var(--text2)">${p.noMatrik || ''}</div>
+          <div style="font-size:12px;color:var(--text2)">
+            ${s.jumlahJam} jam × RM${cfg.kadar || 8} =
+            <strong>RM ${elaun}</strong>
+          </div>
+          <div style="text-align:center">
+            <input type="checkbox" class="att-check"
+              ${hadir ? 'checked' : ''}
+              onchange="toggleHadir(${p.id}, ${s.id}, this.checked)"
+              title="${p.nama}">
+          </div>
+        </div>`
+      }).join('')
+
+      return `
+      <div class="card" style="margin-bottom:14px">
+        <div class="card-title" style="justify-content:space-between">
+          <span>
+            <svg viewBox="0 0 24 24" style="width:14px;height:14px;stroke:currentColor;fill:none;margin-right:4px;vertical-align:-2px">
+              <rect x="3" y="4" width="18" height="18" rx="2"/><line x1="3" y1="10" x2="21" y2="10"/>
+            </svg>
+            ${formatTarikh(s.tarikh)} — ${s.jenisTugas || ''}
+          </span>
+          <div style="display:flex;gap:6px">
+            <span class="badge badge-green">${s.jumlahJam} JAM</span>
+            <span class="badge badge-blue">${hadirCount}/${semua.length} hadir</span>
+          </div>
+        </div>
+        <div style="font-size:12px;color:var(--text3);margin-bottom:10px">
+          ${s.masaMula || ''} HRS – ${s.masaTamat || ''} HRS
+          ${s.sdMasuk ? '· SD: ' + s.sdMasuk + ' → ' + s.sdKeluar : ''}
+        </div>
+        <div class="att-row header">
+          <div>Nama Pelajar</div>
+          <div>Pangkat / No.</div>
+          <div>Elaun</div>
+          <div style="text-align:center">Hadir</div>
+        </div>
+        ${rows}
+        <div style="display:flex;justify-content:space-between;padding-top:10px;font-size:12px;color:var(--text2)">
+          <span>${hadirCount} daripada ${semua.length} pelajar hadir</span>
+          <button class="btn btn-ghost" style="padding:3px 10px;font-size:11px" onclick="tandaiSemua(${s.id}, true)">Tandai Semua</button>
+        </div>
+      </div>`
+    }).join('')
+  }
+
+  window.toggleHadir = function(pelajarId, latihanId, checked) {
+    Kehadiran.set(pelajarId, latihanId, checked)
+    // Update badge count
+    const sesi = document.getElementById('kehadiran-content')
+    renderKehadiran()
+  }
+
+  window.tandaiSemua = function(latihanId, checked) {
+    const semua = Pelajar.getAll()
+    semua.forEach(p => Kehadiran.set(p.id, latihanId, checked))
+    renderKehadiran()
+    toast(checked ? 'Semua pelajar ditandai hadir!' : 'Semua kehadiran dibatalkan!')
+  }
+
+  // ── Jana PDF Rekod Kehadiran ──────────────────────────────────────────────
+  window.janaRekodKehadiran = function() {
+    const bulan = bulanSel.value
+    const tahun = tahunSel.value
+    const sesi  = Latihan.getByBulan(bulan, tahun)
+    const cfg   = Tetapan.get()
+    const kelompokList = Pelajar.getKelompokList()
+
+    if (!sesi.length) { toast('Tiada sesi latihan untuk bulan ini.', 'error'); return }
+    if (!kelompokList.length) { toast('Tiada pelajar didaftarkan.', 'error'); return }
+
+    const skuad = cfg.skuad || ''
+    const daysInMonth = getDaysInMonth(bulan, parseInt(tahun))
+    const bulanIdx = ['JANUARI','FEBRUARI','MAC','APRIL','MEI','JUN',
+                      'JULAI','OGOS','SEPTEMBER','OKTOBER','NOVEMBER','DISEMBER'].indexOf(bulan)
+
+    // Map: day → set of latihan IDs that fall on that day
+    const dayToSesi = {}
+    sesi.forEach(s => {
+      if (!s.tarikh) return
+      const d = new Date(s.tarikh + 'T00:00:00')
+      if (d.getMonth() === bulanIdx && String(d.getFullYear()) === String(tahun)) {
+        const day = d.getDate()
+        if (!dayToSesi[day]) dayToSesi[day] = []
+        dayToSesi[day].push(s.id)
+      }
+    })
+
+    const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' })
+    const W = 297, H = 210
+    const mg = 8
+
+    // Column widths: BIL=8, NAMA=42, days 1-31 each equal share of remainder
+    const bilW  = 8
+    const namaW = 42
+    const usableW = W - mg * 2
+    const dayColW = parseFloat(((usableW - bilW - namaW) / 31).toFixed(3))
+
+    const rowH   = 7
+    const hdrH   = 7
+    const titleH = 6
+
+    let pageNum = 0
+
+    kelompokList.forEach((kel, ki) => {
+      const members = Pelajar.getByKelompok(kel)
+      if (!members.length) return
+
+      if (pageNum > 0) doc.addPage()
+      pageNum++
+
+      let y = mg
+
+      // ── Title block ──
+      const tableW = usableW
+      const tX = mg
+
+      doc.setDrawColor(0)
+      doc.setLineWidth(0.4)
+
+      // Outer border for title rows
+      doc.rect(tX, y, tableW, titleH * 3)
+
+      // Row 1: main title
+      doc.setFont('helvetica', 'bold')
+      doc.setFontSize(9)
+      doc.text('REKOD KEHADIRAN PELATIH KOR SUKSIS UMS', tX + tableW / 2, y + titleH / 2 + 2, { align: 'center' })
+      doc.line(tX, y + titleH, tX + tableW, y + titleH)
+
+      // Row 2: bulan
+      doc.setFontSize(8.5)
+      doc.text(`BULAN ${bulan} ${tahun}`, tX + tableW / 2, y + titleH + titleH / 2 + 2, { align: 'center' })
+      doc.line(tX, y + titleH * 2, tX + tableW, y + titleH * 2)
+
+      // Row 3: skuad name
+      doc.setFontSize(8)
+      doc.text(skuad, tX + tableW / 2, y + titleH * 2 + titleH / 2 + 2, { align: 'center' })
+
+      y += titleH * 3
+
+      // ── Table header: BIL | NAMA | 1 | 2 | ... | 31 ──
+      doc.setFillColor(220, 220, 220)
+      doc.rect(tX, y, tableW, hdrH, 'FD')
+      doc.setFont('helvetica', 'bold')
+      doc.setFontSize(6.5)
+
+      // BIL
+      doc.rect(tX, y, bilW, hdrH)
+      doc.text('BIL', tX + bilW / 2, y + hdrH / 2 + 1.5, { align: 'center' })
+
+      // NAMA
+      doc.rect(tX + bilW, y, namaW, hdrH)
+      doc.text('NAMA', tX + bilW + namaW / 2, y + hdrH / 2 + 1.5, { align: 'center' })
+
+      // Day columns
+      for (let d = 1; d <= 31; d++) {
+        const dx = tX + bilW + namaW + (d - 1) * dayColW
+        doc.rect(dx, y, dayColW, hdrH)
+        doc.text(String(d), dx + dayColW / 2, y + hdrH / 2 + 1.5, { align: 'center' })
+      }
+
+      y += hdrH
+
+      // ── Data rows ──
+      doc.setFont('helvetica', 'normal')
+      const pageBottom = H - mg
+
+      members.forEach((p, idx) => {
+        if (y + rowH > pageBottom) {
+          doc.addPage()
+          y = mg
+          // Redraw header on new page
+          doc.setFillColor(220, 220, 220)
+          doc.rect(tX, y, tableW, hdrH, 'FD')
+          doc.setFont('helvetica', 'bold')
+          doc.setFontSize(6.5)
+          doc.rect(tX, y, bilW, hdrH)
+          doc.text('BIL', tX + bilW / 2, y + hdrH / 2 + 1.5, { align: 'center' })
+          doc.rect(tX + bilW, y, namaW, hdrH)
+          doc.text('NAMA', tX + bilW + namaW / 2, y + hdrH / 2 + 1.5, { align: 'center' })
+          for (let d = 1; d <= 31; d++) {
+            const dx = tX + bilW + namaW + (d - 1) * dayColW
+            doc.rect(dx, y, dayColW, hdrH)
+            doc.text(String(d), dx + dayColW / 2, y + hdrH / 2 + 1.5, { align: 'center' })
+          }
+          doc.setFont('helvetica', 'normal')
+          y += hdrH
+        }
+
+        doc.setFontSize(6.5)
+        doc.setDrawColor(0, 0, 0)
+
+        // BIL cell
+        doc.rect(tX, y, bilW, rowH)
+        doc.text(String(idx + 1) + '.', tX + bilW / 2, y + rowH / 2 + 1.5, { align: 'center' })
+
+        // NAMA cell — wrap long names
+        doc.rect(tX + bilW, y, namaW, rowH)
+        doc.setFontSize(6)
+        const namaLines = doc.splitTextToSize(p.nama || '', namaW - 2)
+        if (namaLines.length === 1) {
+          doc.text(namaLines[0], tX + bilW + 1.5, y + rowH / 2 + 1.5)
+        } else {
+          const lineH = rowH / namaLines.length
+          namaLines.forEach((ln, li) => doc.text(ln, tX + bilW + 1.5, y + lineH * (li + 1)))
+        }
+        doc.setFontSize(6.5)
+
+        // Day cells — tick if attended
+        for (let d = 1; d <= 31; d++) {
+          const dx = tX + bilW + namaW + (d - 1) * dayColW
+          doc.setDrawColor(0, 0, 0)
+          doc.rect(dx, y, dayColW, rowH)
+
+          const sesiIds = dayToSesi[d]
+          if (sesiIds) {
+            const attended = sesiIds.some(sid => Kehadiran.isHadir(p.id, sid))
+            if (attended) {
+              doc.setFont('helvetica', 'bold')
+              doc.setFontSize(7)
+              doc.text('/', dx + dayColW / 2, y + rowH / 2 + 1.5, { align: 'center' })
+              doc.setFont('helvetica', 'normal')
+              doc.setFontSize(6.5)
+            }
+          }
+        }
+
+        y += rowH
+      })
+
+      // Bottom border line
+      doc.setDrawColor(0)
+      doc.line(tX, y, tX + tableW, y)
+    })
+
+    doc.save(`Rekod_Kehadiran_${bulan}_${tahun}.pdf`)
+    toast('PDF Rekod Kehadiran berjaya dijana!')
+  }
+
+  renderKehadiran()
+</script>
+</body>
+</html>

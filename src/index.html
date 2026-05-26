@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard — KOR SUKSIS</title>
+  <link rel="icon" type="image/x-icon" href="favicon.ico">
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32x32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="assets/icons/favicon-16x16.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div class="layout">
+  <div id="sidebar-container"></div>
+  <div class="content">
+    <div class="page">
+
+      <div class="page-header">
+        <div class="page-title">Dashboard</div>
+        <div class="page-sub">Selamat datang ke sistem KOR SUKSIS Lampiran A Generator</div>
+      </div>
+
+      <div class="stats-row">
+        <div class="stat-card">
+          <div class="stat-label">Jumlah Pelajar</div>
+          <div class="stat-val blue" id="stat-pelajar">0</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Jumlah Latihan</div>
+          <div class="stat-val blue" id="stat-latihan">0</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Jumlah Kelompok</div>
+          <div class="stat-val blue" id="stat-kelompok">0</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Kadar Elaun/Jam</div>
+          <div class="stat-val green" id="stat-kadar">RM 8</div>
+        </div>
+      </div>
+
+      <div class="alert alert-info">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+        Sistem ini menjana Lampiran A (Borang JPJKK/KSS/004/22) dan Daftar Kedatangan secara automatik. Mulakan dengan mendaftar pelajar dan menambah sesi latihan.
+      </div>
+
+      <div class="alert" id="db-status-alert" style="display:none"></div>
+
+      <!-- Quick actions -->
+      <div class="card">
+        <div class="card-title">
+          <svg viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+          Tindakan Pantas
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px">
+          <a href="pelajar.html" class="btn btn-primary">
+            <svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            Tambah Pelajar
+          </a>
+          <a href="latihan.html" class="btn btn-gold">
+            <svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            Tambah Latihan
+          </a>
+          <a href="kehadiran.html" class="btn btn-ghost">
+            <svg viewBox="0 0 24 24"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+            Rekod Kehadiran
+          </a>
+          <a href="jana.html" class="btn btn-success">
+            <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+            Jana Lampiran A
+          </a>
+        </div>
+      </div>
+
+      <!-- Settings -->
+      <div class="card">
+        <div class="card-title">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14M4.93 4.93a10 10 0 0 0 0 14.14"/></svg>
+          Tetapan Sistem
+        </div>
+        <div class="form-grid">
+          <div class="field">
+            <label>Universiti</label>
+            <input type="text" id="cfg-universiti" placeholder="Nama universiti">
+          </div>
+          <div class="field">
+            <label>Kontinjen</label>
+            <input type="text" id="cfg-kontinjen" placeholder="Nama kontinjen">
+          </div>
+          <div class="field">
+            <label>Daerah</label>
+            <input type="text" id="cfg-daerah" placeholder="Nama daerah">
+          </div>
+          <div class="field">
+            <label>Kadar Elaun (RM/jam)</label>
+            <input type="number" id="cfg-kadar" min="1" placeholder="8">
+          </div>
+          <div class="field" style="grid-column:1/-1">
+            <label>Skuad <span style="font-size:11px;color:var(--text3);font-weight:400">(dipaparkan dalam PDF Rekod Kehadiran)</span></label>
+            <input type="text" id="cfg-skuad" placeholder="e.g. SKUAD 1/2021 — LELAKI">
+          </div>
+        </div>
+        <div class="btn-row">
+          <button class="btn btn-primary" onclick="saveCfg()">
+            <svg viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+            Simpan Tetapan
+          </button>
+        </div>
+      </div>
+
+
+    </div>
+  </div>
+</div>
+
+<script type="module">
+  import { renderSidebar, initSidebar } from './js/sidebar.js'
+  import { Tetapan, Stats } from './js/db.js'
+  import { toast } from './js/ui.js'
+  import { guardPage, logout } from './js/auth.js'
+  guardPage()
+
+  document.getElementById('sidebar-container').innerHTML = renderSidebar('dashboard')
+  initSidebar(logout)
+
+  // Show which database is active
+  const IS_TAURI = '__TAURI_INTERNALS__' in window
+  const dbAlert  = document.getElementById('db-status-alert')
+  if (dbAlert) {
+    if (IS_TAURI) {
+      dbAlert.className = 'alert alert-success'
+      dbAlert.innerHTML = `<svg viewBox="0 0 24 24"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+        <span><strong>SQLite</strong> — Data disimpan secara kekal dalam fail <code>suksis.db</code> pada komputer ini.</span>`
+    } else {
+      dbAlert.className = 'alert alert-warning'
+      dbAlert.innerHTML = `<svg viewBox="0 0 24 24"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+        <span><strong>Browser (localStorage)</strong> — Mod pembangunan. Data hilang jika cache dibersihkan. Gunakan app Tauri atau Android untuk SQLite.</span>`
+    }
+    dbAlert.style.display = 'flex'
+  }
+
+  // Load stats
+  function loadStats() {
+    const s = Stats.get()
+    document.getElementById('stat-pelajar').textContent  = s.jumlahPelajar
+    document.getElementById('stat-latihan').textContent  = s.jumlahLatihan
+    document.getElementById('stat-kelompok').textContent = s.jumlahKelompok
+    document.getElementById('stat-kadar').textContent    = 'RM ' + s.kadarElaun
+  }
+
+  // Load config
+  function loadCfg() {
+    const t = Tetapan.get()
+    document.getElementById('cfg-universiti').value = t.universiti || ''
+    document.getElementById('cfg-kontinjen').value  = t.kontinjen  || ''
+    document.getElementById('cfg-daerah').value     = t.daerah     || ''
+    document.getElementById('cfg-kadar').value      = t.kadar      || 8
+    document.getElementById('cfg-skuad').value      = t.skuad      || ''
+  }
+
+  // Save config
+  window.saveCfg = function() {
+    Tetapan.save({
+      universiti: document.getElementById('cfg-universiti').value.trim().toUpperCase(),
+      kontinjen:  document.getElementById('cfg-kontinjen').value.trim().toUpperCase(),
+      daerah:     document.getElementById('cfg-daerah').value.trim().toUpperCase(),
+      kadar:      parseFloat(document.getElementById('cfg-kadar').value) || 8,
+      skuad:      document.getElementById('cfg-skuad').value.trim().toUpperCase(),
+    })
+    loadStats()
+    toast('Tetapan berjaya disimpan!')
+  }
+
+  loadCfg()
+  loadStats()
+</script>
+</body>
+</html>

@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Latihan — KOR SUKSIS</title>
+  <link rel="icon" type="image/x-icon" href="favicon.ico">
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32x32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="assets/icons/favicon-16x16.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div class="layout">
+  <div id="sidebar-container"></div>
+  <div class="content">
+    <div class="page">
+
+      <div class="page-header">
+        <div class="page-title">Sesi Latihan</div>
+        <div class="page-sub">Urus sesi latihan dan tugasan bulanan</div>
+      </div>
+
+      <!-- Add form -->
+      <div class="card">
+        <div class="card-title">
+          <svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          Tambah Sesi Latihan
+        </div>
+        <div class="form-grid">
+          <div class="field">
+            <label>Tarikh *</label>
+            <input type="date" id="l-tarikh">
+          </div>
+          <div class="field">
+            <label>Masa Mula (HRS) *</label>
+            <input type="text" id="l-mula" placeholder="e.g. 0700" oninput="kiraSemula()">
+          </div>
+          <div class="field">
+            <label>Masa Tamat (HRS) *</label>
+            <input type="text" id="l-tamat" placeholder="e.g. 1300" oninput="kiraSemula()">
+          </div>
+          <div class="field">
+            <label>Jenis Tugas *</label>
+            <input type="text" id="l-jenis" placeholder="e.g. PROGRAM BAKTI SUKSIS">
+          </div>
+          <div class="field">
+            <label>SD Masuk</label>
+            <input type="text" id="l-sd-masuk" placeholder="e.g. 0157">
+          </div>
+          <div class="field">
+            <label>SD Keluar</label>
+            <input type="text" id="l-sd-keluar" placeholder="e.g. 0158">
+          </div>
+          <div class="field">
+            <label>Jumlah Jam *</label>
+            <input type="number" id="l-jam" placeholder="Auto-kira dari masa" min="1" max="24">
+          </div>
+          <div class="field">
+            <label>Bulan Tuntutan *</label>
+            <select id="l-bulan"></select>
+          </div>
+          <div class="field">
+            <label>Tahun *</label>
+            <input type="number" id="l-tahun" min="2020" max="2099">
+          </div>
+        </div>
+        <div class="btn-row">
+          <button class="btn btn-primary" onclick="tambahLatihan()">
+            <svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            Tambah Sesi
+          </button>
+          <button class="btn btn-ghost" onclick="clearForm()">Kosongkan</button>
+        </div>
+      </div>
+
+      <!-- Filter -->
+      <div class="filter-bar">
+        <label>Tapis Bulan:</label>
+        <select id="filter-bulan" onchange="renderTable()">
+          <option value="">Semua Bulan</option>
+        </select>
+        <span class="filter-count" id="latihan-count">0 sesi</span>
+      </div>
+
+      <!-- Table -->
+      <div class="card">
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Tarikh</th>
+                <th>Mula</th>
+                <th>Tamat</th>
+                <th>Jenis Tugas</th>
+                <th>SD Masuk</th>
+                <th>SD Keluar</th>
+                <th>Jam</th>
+                <th>Bulan</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="latihan-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- Edit Modal -->
+<div class="modal-bg" id="modal-edit">
+  <div class="modal">
+    <div class="modal-title">
+      Edit Sesi Latihan
+      <button class="modal-close" onclick="closeModal('modal-edit')">×</button>
+    </div>
+    <div class="form-grid" style="grid-template-columns:1fr 1fr">
+      <div class="field">
+        <label>Tarikh</label>
+        <input type="date" id="edit-tarikh">
+      </div>
+      <div class="field">
+        <label>Jenis Tugas</label>
+        <input type="text" id="edit-jenis">
+      </div>
+      <div class="field">
+        <label>Masa Mula (HRS)</label>
+        <input type="text" id="edit-mula" placeholder="e.g. 0700" oninput="kiraSemulaEdit()">
+      </div>
+      <div class="field">
+        <label>Masa Tamat (HRS)</label>
+        <input type="text" id="edit-tamat" placeholder="e.g. 1300" oninput="kiraSemulaEdit()">
+      </div>
+      <div class="field">
+        <label>SD Masuk</label>
+        <input type="text" id="edit-sd-masuk">
+      </div>
+      <div class="field">
+        <label>SD Keluar</label>
+        <input type="text" id="edit-sd-keluar">
+      </div>
+      <div class="field">
+        <label>Jumlah Jam</label>
+        <input type="number" id="edit-jam" min="1" max="24">
+      </div>
+      <div class="field">
+        <label>Bulan Tuntutan</label>
+        <select id="edit-bulan"></select>
+      </div>
+      <div class="field">
+        <label>Tahun</label>
+        <input type="number" id="edit-tahun" min="2020" max="2099">
+      </div>
+    </div>
+    <input type="hidden" id="edit-id">
+    <div class="btn-row">
+      <button class="btn btn-primary" onclick="simpanEdit()">Simpan</button>
+      <button class="btn btn-ghost" onclick="closeModal('modal-edit')">Batal</button>
+    </div>
+  </div>
+</div>
+
+<!-- Delete Modal -->
+<div class="modal-bg" id="modal-delete">
+  <div class="modal">
+    <div class="modal-title">Padam Sesi<button class="modal-close" onclick="closeModal('modal-delete')">×</button></div>
+    <p style="font-size:13px;color:var(--text2);margin-bottom:20px">Adakah anda pasti mahu memadam sesi latihan ini? Rekod kehadiran untuk sesi ini juga akan dipadam.</p>
+    <div class="btn-row">
+      <button class="btn btn-danger" id="modal-delete-confirm">Padam</button>
+      <button class="btn btn-ghost" onclick="closeModal('modal-delete')">Batal</button>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+  import { renderSidebar, initSidebar } from './js/sidebar.js'
+  import { Latihan } from './js/db.js'
+  import { toast, bulanOptions, currentBulan, currentTahun, formatTarikh } from './js/ui.js'
+  import { guardPage } from './js/auth.js'
+  guardPage()
+
+  document.getElementById('sidebar-container').innerHTML = renderSidebar('latihan')
+  initSidebar()
+
+  // Set defaults
+  document.getElementById('l-bulan').innerHTML = bulanOptions(currentBulan())
+  document.getElementById('l-tahun').value = currentTahun()
+
+  // ── Auto-calculate hours from start/end time ──
+  window.kiraSemula = function() {
+    const mula  = document.getElementById('l-mula').value.trim()
+    const tamat = document.getElementById('l-tamat').value.trim()
+    if (mula.length === 4 && tamat.length === 4) {
+      const hMula  = parseInt(mula.slice(0, 2))
+      const minMula = parseInt(mula.slice(2))
+      const hTamat  = parseInt(tamat.slice(0, 2))
+      const minTamat = parseInt(tamat.slice(2))
+      if (!isNaN(hMula) && !isNaN(minMula) && !isNaN(hTamat) && !isNaN(minTamat)) {
+        let totalMin = (hTamat * 60 + minTamat) - (hMula * 60 + minMula)
+        if (totalMin > 0) {
+          const jam = Math.min(parseFloat((totalMin / 60).toFixed(1)), 8)
+          document.getElementById('l-jam').value = jam
+        }
+      }
+    }
+  }
+
+  // ── Render table ──
+  window.renderTable = function() {
+    const filter = document.getElementById('filter-bulan').value
+    let list = Latihan.getAll()
+
+    // Update filter options
+    const bulanList = Latihan.getBulanList()
+    const sel = document.getElementById('filter-bulan')
+    const current = sel.value
+    sel.innerHTML = '<option value="">Semua Bulan</option>' +
+      bulanList.map(b => {
+        const val = `${b.bulan}|${b.tahun}`
+        return `<option value="${val}" ${val===current?'selected':''}>${b.bulan} ${b.tahun}</option>`
+      }).join('')
+
+    if (filter) {
+      const [bulan, tahun] = filter.split('|')
+      list = list.filter(l => l.bulan === bulan && String(l.tahun) === tahun)
+    }
+
+    document.getElementById('latihan-count').textContent = `${list.length} sesi`
+
+    const tbody = document.getElementById('latihan-tbody')
+    if (!list.length) {
+      tbody.innerHTML = `<tr><td colspan="9">
+        <div class="empty">
+          <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+          <p>Tiada sesi latihan ditambah</p>
+        </div></td></tr>`
+      return
+    }
+    tbody.innerHTML = list.map(l => `
+      <tr>
+        <td>${formatTarikh(l.tarikh)}</td>
+        <td>${l.masaMula || ''} HRS</td>
+        <td>${l.masaTamat || ''} HRS</td>
+        <td><strong>${l.jenisTugas || ''}</strong></td>
+        <td style="font-family:'IBM Plex Mono',monospace">${l.sdMasuk || '—'}</td>
+        <td style="font-family:'IBM Plex Mono',monospace">${l.sdKeluar || '—'}</td>
+        <td><span class="badge badge-green">${l.jumlahJam} JAM</span></td>
+        <td><span class="badge badge-blue">${l.bulan} ${l.tahun}</span></td>
+        <td>
+          <div style="display:flex;gap:6px">
+            <button class="btn btn-ghost" style="padding:4px 10px;font-size:12px" onclick="editLatihan(${l.id})">Edit</button>
+            <button class="btn btn-danger" style="padding:4px 10px;font-size:12px" onclick="hapusLatihan(${l.id})">Padam</button>
+          </div>
+        </td>
+      </tr>`).join('')
+  }
+
+  // ── Add ──
+  window.tambahLatihan = function() {
+    const tarikh    = document.getElementById('l-tarikh').value
+    const masaMula  = document.getElementById('l-mula').value.trim()
+    const masaTamat = document.getElementById('l-tamat').value.trim()
+    const jenisTugas = document.getElementById('l-jenis').value.trim().toUpperCase()
+    const sdMasuk   = document.getElementById('l-sd-masuk').value.trim()
+    const sdKeluar  = document.getElementById('l-sd-keluar').value.trim()
+    const jumlahJam = parseFloat(document.getElementById('l-jam').value) || 0
+    const bulan     = document.getElementById('l-bulan').value
+    const tahun     = parseInt(document.getElementById('l-tahun').value)
+
+    if (!tarikh || !jenisTugas || !jumlahJam) {
+      toast('Sila isi tarikh, jenis tugas dan jumlah jam.', 'error')
+      return
+    }
+    Latihan.add({ tarikh, masaMula, masaTamat, jenisTugas, sdMasuk, sdKeluar, jumlahJam, bulan, tahun })
+    renderTable()
+    toast('Sesi latihan berjaya ditambah!')
+  }
+
+  window.clearForm = function() {
+    document.getElementById('l-tarikh').value = ''
+    document.getElementById('l-mula').value   = ''
+    document.getElementById('l-tamat').value  = ''
+    document.getElementById('l-jenis').value  = ''
+    document.getElementById('l-sd-masuk').value  = ''
+    document.getElementById('l-sd-keluar').value = ''
+    document.getElementById('l-jam').value    = ''
+  }
+
+  // ── Edit ──
+  window.editLatihan = function(id) {
+    const l = Latihan.getById(id)
+    if (!l) return
+    document.getElementById('edit-id').value      = l.id
+    document.getElementById('edit-tarikh').value  = l.tarikh || ''
+    document.getElementById('edit-jenis').value   = l.jenisTugas || ''
+    document.getElementById('edit-mula').value    = l.masaMula || ''
+    document.getElementById('edit-tamat').value   = l.masaTamat || ''
+    document.getElementById('edit-sd-masuk').value  = l.sdMasuk || ''
+    document.getElementById('edit-sd-keluar').value = l.sdKeluar || ''
+    document.getElementById('edit-jam').value     = l.jumlahJam || ''
+    document.getElementById('edit-tahun').value   = l.tahun || ''
+    document.getElementById('edit-bulan').innerHTML = bulanOptions(l.bulan)
+    document.getElementById('modal-edit').classList.add('open')
+  }
+
+  window.kiraSemulaEdit = function() {
+    const mula  = document.getElementById('edit-mula').value.trim()
+    const tamat = document.getElementById('edit-tamat').value.trim()
+    if (mula.length === 4 && tamat.length === 4) {
+      const totalMin = (parseInt(tamat.slice(0,2))*60 + parseInt(tamat.slice(2))) -
+                       (parseInt(mula.slice(0,2))*60  + parseInt(mula.slice(2)))
+      if (totalMin > 0)
+        document.getElementById('edit-jam').value = Math.min(parseFloat((totalMin/60).toFixed(1)), 8)
+    }
+  }
+
+  window.simpanEdit = function() {
+    const id = parseInt(document.getElementById('edit-id').value)
+    Latihan.update(id, {
+      tarikh:     document.getElementById('edit-tarikh').value,
+      jenisTugas: document.getElementById('edit-jenis').value.trim().toUpperCase(),
+      masaMula:   document.getElementById('edit-mula').value.trim(),
+      masaTamat:  document.getElementById('edit-tamat').value.trim(),
+      sdMasuk:    document.getElementById('edit-sd-masuk').value.trim(),
+      sdKeluar:   document.getElementById('edit-sd-keluar').value.trim(),
+      jumlahJam:  parseFloat(document.getElementById('edit-jam').value) || 0,
+      bulan:      document.getElementById('edit-bulan').value,
+      tahun:      parseInt(document.getElementById('edit-tahun').value),
+    })
+    closeModal('modal-edit')
+    renderTable()
+    toast('Sesi latihan berjaya dikemaskini!')
+  }
+
+  // ── Delete ──
+  window.hapusLatihan = function(id) {
+    document.getElementById('modal-delete').classList.add('open')
+    document.getElementById('modal-delete-confirm').onclick = () => {
+      Latihan.delete(id)
+      closeModal('modal-delete')
+      renderTable()
+      toast('Sesi latihan berjaya dipadam!')
+    }
+  }
+
+  window.closeModal = function(id) {
+    document.getElementById(id)?.classList.remove('open')
+  }
+
+  renderTable()
+</script>
+</body>
+</html>

@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Pelajar — KOR SUKSIS</title>
+  <link rel="icon" type="image/x-icon" href="favicon.ico">
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32x32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="assets/icons/favicon-16x16.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div class="layout">
+  <div id="sidebar-container"></div>
+  <div class="content">
+    <div class="page">
+
+      <div class="page-header">
+        <div class="page-title">Senarai Pelajar</div>
+        <div class="page-sub">Urus maklumat ahli KOR SUKSIS</div>
+      </div>
+
+      <!-- Add form -->
+      <div class="card">
+        <div class="card-title">
+          <svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          Tambah Pelajar Baharu
+        </div>
+        <div class="form-grid">
+          <div class="field">
+            <label>Nama Penuh *</label>
+            <input type="text" id="p-nama" placeholder="e.g. FADZIL BIN ISMAIL">
+          </div>
+          <div class="field">
+            <label>No. Kad Pengenalan *</label>
+            <input type="text" id="p-ic" placeholder="e.g. 030211-12-XXXX">
+          </div>
+          <div class="field">
+            <label>Pangkat / No. *</label>
+            <input type="text" id="p-matrik" placeholder="e.g. KS87413">
+          </div>
+          <div class="field">
+            <label>Kelompok *</label>
+            <input type="number" id="p-kelompok" placeholder="e.g. 1" min="1" max="99">
+          </div>
+          <div class="field">
+            <label>No. Akaun Bank</label>
+            <input type="text" id="p-bank-no" placeholder="e.g. 100520XXXXXXXX">
+          </div>
+          <div class="field">
+            <label>Nama Bank</label>
+            <input type="text" id="p-bank-nama" placeholder="e.g. BANK ISLAM">
+          </div>
+        </div>
+        <div class="btn-row">
+          <button class="btn btn-primary" onclick="tambahPelajar()">
+            <svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            Tambah Pelajar
+          </button>
+          <button class="btn btn-ghost" onclick="clearForm()">Kosongkan</button>
+        </div>
+      </div>
+
+      <!-- Filter by kelompok -->
+      <div class="filter-bar">
+        <label>Tapis Kelompok:</label>
+        <select id="filter-kelompok" onchange="renderTable()">
+          <option value="">Semua Kelompok</option>
+        </select>
+        <span class="filter-count" id="pelajar-count">0 pelajar</span>
+      </div>
+
+      <!-- Table -->
+      <div class="card">
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Nama</th>
+                <th>No. IC</th>
+                <th>Pangkat / No.</th>
+                <th>Kelompok</th>
+                <th>Bank</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="pelajar-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- Edit Modal -->
+<div class="modal-bg" id="modal-edit">
+  <div class="modal">
+    <div class="modal-title">
+      Edit Pelajar
+      <button class="modal-close" onclick="closeModal('modal-edit')">×</button>
+    </div>
+    <div class="form-grid" style="grid-template-columns:1fr 1fr">
+      <div class="field"><label>Nama Penuh</label><input type="text" id="edit-nama"></div>
+      <div class="field"><label>No. IC</label><input type="text" id="edit-ic"></div>
+      <div class="field"><label>Pangkat / No.</label><input type="text" id="edit-matrik"></div>
+      <div class="field"><label>Kelompok</label><input type="number" id="edit-kelompok" min="1" max="99"></div>
+      <div class="field"><label>No. Akaun Bank</label><input type="text" id="edit-bank-no"></div>
+      <div class="field" style="grid-column:1/-1"><label>Nama Bank</label><input type="text" id="edit-bank-nama"></div>
+    </div>
+    <input type="hidden" id="edit-id">
+    <div class="btn-row">
+      <button class="btn btn-primary" onclick="simpanEdit()">Simpan</button>
+      <button class="btn btn-ghost" onclick="closeModal('modal-edit')">Batal</button>
+    </div>
+  </div>
+</div>
+
+<!-- Delete Modal -->
+<div class="modal-bg" id="modal-delete">
+  <div class="modal">
+    <div class="modal-title">Padam Pelajar<button class="modal-close" onclick="closeModal('modal-delete')">×</button></div>
+    <p style="font-size:13px;color:var(--text2);margin-bottom:20px">Adakah anda pasti mahu memadam pelajar ini? Semua rekod kehadiran untuk pelajar ini juga akan dipadam.</p>
+    <div class="btn-row">
+      <button class="btn btn-danger" id="modal-delete-confirm">Padam</button>
+      <button class="btn btn-ghost" onclick="closeModal('modal-delete')">Batal</button>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+  import { renderSidebar, initSidebar } from './js/sidebar.js'
+  import { Pelajar } from './js/db.js'
+  import { toast } from './js/ui.js'
+  import { guardPage } from './js/auth.js'
+  guardPage()
+
+  document.getElementById('sidebar-container').innerHTML = renderSidebar('pelajar')
+  initSidebar()
+
+  // ── Render table ──
+  window.renderTable = function() {
+    const filter = document.getElementById('filter-kelompok').value
+    let list = Pelajar.getAll()
+    if (filter) list = list.filter(p => p.kelompok === filter)
+
+    // Update filter options
+    const kelompokList = Pelajar.getKelompokList()
+    const sel = document.getElementById('filter-kelompok')
+    const current = sel.value
+    sel.innerHTML = '<option value="">Semua Kelompok</option>' +
+      kelompokList.map(k => `<option value="${k}" ${k===current?'selected':''}>${k}</option>`).join('')
+
+    document.getElementById('pelajar-count').textContent = `${list.length} pelajar`
+
+    const tbody = document.getElementById('pelajar-tbody')
+    if (!list.length) {
+      tbody.innerHTML = `<tr><td colspan="7">
+        <div class="empty">
+          <svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
+          <p>Tiada pelajar didaftarkan</p>
+        </div></td></tr>`
+      return
+    }
+    tbody.innerHTML = list.map(p => `
+      <tr>
+        <td><strong>${p.nama}</strong></td>
+        <td style="font-family:'IBM Plex Mono',monospace;font-size:12px">${p.noIc || ''}</td>
+        <td><span class="badge badge-blue">${p.noMatrik || ''}</span></td>
+        <td>
+          <span class="badge badge-gold">${p.kelompok || '—'}</span>
+          <small style="color:var(--text3);margin-left:4px">${Pelajar.getByKelompok(p.kelompok).length}/5</small>
+        </td>
+        <td style="font-size:12px">${p.noAkaun ? p.noAkaun + '<br><small>' + p.namaBank + '</small>' : '—'}</td>
+        <td>
+          <div style="display:flex;gap:6px">
+            <button class="btn btn-ghost" style="padding:4px 10px;font-size:12px" onclick="editPelajar(${p.id})">Edit</button>
+            <button class="btn btn-danger" style="padding:4px 10px;font-size:12px" onclick="hapusPelajar(${p.id})">Padam</button>
+          </div>
+        </td>
+      </tr>`).join('')
+  }
+
+  // ── Add ──
+  window.tambahPelajar = function() {
+    const nama   = document.getElementById('p-nama').value.trim().toUpperCase()
+    const noIc   = document.getElementById('p-ic').value.trim()
+    const noMatrik = document.getElementById('p-matrik').value.trim().toUpperCase()
+    const kelompokNum = document.getElementById('p-kelompok').value.trim()
+    const kelompok = kelompokNum ? `Kelompok ${kelompokNum}` : ''
+    const noAkaun  = document.getElementById('p-bank-no').value.trim()
+    const namaBank = document.getElementById('p-bank-nama').value.trim().toUpperCase()
+
+    if (!nama || !noIc || !noMatrik || !kelompok) {
+      toast('Sila isi nama, no. IC, pangkat/no. dan kelompok.', 'error')
+      return
+    }
+    const semasa = Pelajar.getByKelompok(kelompok)
+    if (semasa.length >= 5) {
+      toast(`${kelompok} sudah penuh (5/5 ahli). Sila gunakan kelompok lain.`, 'error')
+      return
+    }
+    Pelajar.add({ nama, noIc, noMatrik, kelompok, noAkaun, namaBank })
+    clearForm()
+    renderTable()
+    toast('Pelajar berjaya ditambah!')
+  }
+
+  // ── Clear form ──
+  window.clearForm = function() {
+    ['p-nama','p-ic','p-matrik','p-kelompok','p-bank-no','p-bank-nama']
+      .forEach(id => document.getElementById(id).value = '')
+    document.getElementById('p-nama').focus()
+  }
+
+  // ── Edit ──
+  window.editPelajar = function(id) {
+    const p = Pelajar.getById(id)
+    if (!p) return
+    document.getElementById('edit-id').value       = p.id
+    document.getElementById('edit-nama').value     = p.nama || ''
+    document.getElementById('edit-ic').value       = p.noIc || ''
+    document.getElementById('edit-matrik').value   = p.noMatrik || ''
+    document.getElementById('edit-kelompok').value = (p.kelompok || '').replace('Kelompok ', '')
+    document.getElementById('edit-bank-no').value  = p.noAkaun || ''
+    document.getElementById('edit-bank-nama').value = p.namaBank || ''
+    document.getElementById('modal-edit').classList.add('open')
+  }
+
+  window.simpanEdit = function() {
+    const id = parseInt(document.getElementById('edit-id').value)
+    Pelajar.update(id, {
+      nama:     document.getElementById('edit-nama').value.trim().toUpperCase(),
+      noIc:     document.getElementById('edit-ic').value.trim(),
+      noMatrik: document.getElementById('edit-matrik').value.trim().toUpperCase(),
+      kelompok: `Kelompok ${document.getElementById('edit-kelompok').value.trim()}`,
+      noAkaun:  document.getElementById('edit-bank-no').value.trim(),
+      namaBank: document.getElementById('edit-bank-nama').value.trim().toUpperCase(),
+    })
+    closeModal('modal-edit')
+    renderTable()
+    toast('Maklumat pelajar dikemaskini!')
+  }
+
+  // ── Delete ──
+  window.hapusPelajar = function(id) {
+    document.getElementById('modal-delete').classList.add('open')
+    document.getElementById('modal-delete-confirm').onclick = () => {
+      Pelajar.delete(id)
+      closeModal('modal-delete')
+      renderTable()
+      toast('Pelajar berjaya dipadam!')
+    }
+  }
+
+  window.closeModal = function(id) {
+    document.getElementById(id)?.classList.remove('open')
+  }
+
+  renderTable()
+</script>
+</body>
+</html>

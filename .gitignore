@@ -141,3 +141,28 @@ dist
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
 .vite/
+
+# ── KOR SUKSIS specific ──────────────────────────
+# Database — NEVER commit — contains sensitive student data
+*.db
+*.sqlite
+*.sqlite3
+suksis.db
+
+# Tauri build output
+src-tauri/target/
+
+# Android / Capacitor build output
+android/build/
+android/.gradle/
+android/app/build/
+ios/build/
+ios/Pods/
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# IDE
+.idea/

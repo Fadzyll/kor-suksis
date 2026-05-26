@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Jana Lampiran A — KOR SUKSIS</title>
+  <link rel="icon" type="image/x-icon" href="favicon.ico">
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32x32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="assets/icons/favicon-16x16.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div class="layout">
+  <div id="sidebar-container"></div>
+  <div class="content">
+    <div class="page">
+
+      <div class="page-header">
+        <div class="page-title">Jana Lampiran A</div>
+        <div class="page-sub">Jana Borang JPJKK/KSS/004/22 — Tuntutan Elaun Penugasan</div>
+      </div>
+
+      <div class="month-bar">
+        <label>Bulan:</label>
+        <select id="jana-bulan"></select>
+        <label>Tahun:</label>
+        <input type="number" id="jana-tahun" min="2020" max="2099" style="width:80px">
+        <label>Tarikh Tandatangan:</label>
+        <input type="date" id="jana-tarikh-ttd">
+      </div>
+
+      <div class="card">
+        <div class="card-title">Pilih Pelajar</div>
+        <div style="display:flex;gap:8px;margin-bottom:12px">
+          <button class="btn btn-ghost" onclick="selectAll(true)" style="font-size:12px;padding:5px 12px">Pilih Semua</button>
+          <button class="btn btn-ghost" onclick="selectAll(false)" style="font-size:12px;padding:5px 12px">Nyahpilih Semua</button>
+        </div>
+        <div id="jana-pelajar-list"></div>
+        <div class="btn-row">
+          <button class="btn btn-success" onclick="janaSemuaPDF()">
+            <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            Jana PDF Terpilih
+          </button>
+        </div>
+      </div>
+
+      <!-- Preview -->
+      <div class="card" id="preview-card" style="display:none">
+        <div class="card-title">Preview — klik Jana PDF untuk muat turun</div>
+        <div id="preview-content" style="font-size:12px;color:var(--text2)"></div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<script type="module">
+  import { renderSidebar, initSidebar } from './js/sidebar.js'
+  import { Pelajar, Kehadiran, Tetapan } from './js/db.js'
+  import { toast, bulanOptions, currentBulan, currentTahun, formatTarikh } from './js/ui.js'
+  import { guardPage } from './js/auth.js'
+  guardPage()
+  import { jsPDF } from 'jspdf'
+
+  document.getElementById('sidebar-container').innerHTML = renderSidebar('jana')
+  initSidebar()
+
+  const bulanSel = document.getElementById('jana-bulan')
+  const tahunSel = document.getElementById('jana-tahun')
+  bulanSel.innerHTML = bulanOptions(currentBulan())
+  tahunSel.value = currentTahun()
+
+  function updateDefaultTarikh() {
+    const bulanIndex = ['JANUARI','FEBRUARI','MAC','APRIL','MEI','JUN','JULAI','OGOS','SEPTEMBER','OKTOBER','NOVEMBER','DISEMBER'].indexOf(bulanSel.value.toUpperCase())
+    const lastDay = new Date(parseInt(tahunSel.value), bulanIndex + 1, 0)
+    // format as YYYY-MM-DD for date input
+    const y = lastDay.getFullYear()
+    const m = String(lastDay.getMonth() + 1).padStart(2, '0')
+    const d = String(lastDay.getDate()).padStart(2, '0')
+    document.getElementById('jana-tarikh-ttd').value = `${y}-${m}-${d}`
+  }
+  updateDefaultTarikh()
+  bulanSel.addEventListener('change', updateDefaultTarikh)
+  tahunSel.addEventListener('change', updateDefaultTarikh)
+
+  function renderPelajarList() {
+    const bulan = bulanSel.value
+    const tahun = tahunSel.value
+    const list = Pelajar.getAll()
+    const container = document.getElementById('jana-pelajar-list')
+    if (!list.length) {
+      container.innerHTML = '<div class="empty"><p>Tiada pelajar didaftarkan</p></div>'
+      return
+    }
+    const kelompokMap = {}
+    list.forEach(p => {
+      if (!kelompokMap[p.kelompok]) kelompokMap[p.kelompok] = []
+      kelompokMap[p.kelompok].push(p)
+    })
+    container.innerHTML = Object.entries(kelompokMap).map(([kel, members]) => `
+      <div style="margin-bottom:14px">
+        <div style="font-size:11px;font-weight:600;color:var(--text3);text-transform:uppercase;letter-spacing:.06em;margin-bottom:6px">${kel}</div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px">
+          ${members.map(p => {
+            const { totalJam, layak } = Kehadiran.hitungElaun(p.id, bulan, tahun)
+            return `
+            <label style="display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid ${layak ? 'var(--border)' : 'var(--red-bg)'};border-radius:var(--radius);cursor:pointer;background:var(--surface);opacity:${layak ? '1' : '0.6'};transition:border-color .15s"
+              onmouseover="this.style.borderColor='${layak ? 'var(--blue)' : '#f87171'}'" onmouseout="this.style.borderColor='${layak ? 'var(--border)' : 'var(--red-bg)'}'">
+              <input type="checkbox" class="att-check jana-check" data-id="${p.id}" data-layak="${layak}" ${layak ? 'checked' : ''}>
+              <div>
+                <div style="font-size:13px;font-weight:500">${p.nama}</div>
+                <div style="font-size:11px;color:var(--text3)">${p.noMatrik} · ${p.kelompok}</div>
+                <div style="font-size:11px;color:${layak ? '#4ade80' : '#f87171'};margin-top:2px">${totalJam} jam ${layak ? '✓ Layak' : '✗ Tidak layak (< 24 jam)'}</div>
+              </div>
+            </label>`
+          }).join('')}
+        </div>
+      </div>`).join('')
+  }
+
+  bulanSel.addEventListener('change', renderPelajarList)
+  tahunSel.addEventListener('change', renderPelajarList)
+
+  window.selectAll = function(val) {
+    document.querySelectorAll('.jana-check').forEach(c => c.checked = val)
+  }
+
+  window.janaSemuaPDF = async function() {
+    const bulan   = bulanSel.value
+    const tahun   = tahunSel.value
+    const ttdVal  = document.getElementById('jana-tarikh-ttd').value
+    const ttdDate = ttdVal ? new Date(ttdVal) : new Date()
+    const bulanNames = ['JANUARI','FEBRUARI','MAC','APRIL','MEI','JUN','JULAI','OGOS','SEPTEMBER','OKTOBER','NOVEMBER','DISEMBER']
+    const hari    = `${ttdDate.getUTCDate()} ${bulanNames[ttdDate.getUTCMonth()]} ${ttdDate.getUTCFullYear()}`
+    const cfg     = Tetapan.get()
+    const selected = [...document.querySelectorAll('.jana-check:checked')].map(c => parseInt(c.dataset.id))
+
+    if (!selected.length) { toast('Sila pilih sekurang-kurangnya seorang pelajar.', 'error'); return }
+
+    let count = 0, skipped = 0
+    for (const id of selected) {
+      const p = Pelajar.getById(id)
+      if (!p) continue
+      const { sesiHadir, totalJam, jamDibayar, totalElaun, layak } = Kehadiran.hitungElaun(id, bulan, tahun)
+      if (!layak) { skipped++; continue }
+      generateLampiranA(p, bulan, tahun, hari, sesiHadir, totalJam, jamDibayar, totalElaun, cfg)
+      count++
+      await new Promise(r => setTimeout(r, 300))
+    }
+    if (count) toast(`${count} Lampiran A berjaya dijana!`)
+    if (skipped) toast(`${skipped} pelajar dilangkau (jam kehadiran kurang daripada 24 jam).`, 'error')
+  }
+
+  function generateLampiranA(p, bulan, tahun, hari, sesi, totalJam, jamDibayar, totalElaun, cfg) {
+    const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' })
+    const W = 297, H = 210, mg = 14
+    const kadar = cfg.kadar || 8
+    const usableW = W - mg * 2
+    let y = mg
+
+    doc.setDrawColor(0); doc.setLineWidth(0.3)
+
+    // ── LAMPIRAN 'A' box — top right, box only (no text inside) ──
+    const boxW = 44, boxH = 10
+    doc.setLineWidth(0.5)
+    doc.rect(W - mg - boxW, y, boxW, boxH)
+    doc.setFontSize(10); doc.setFont('helvetica', 'bold')
+    doc.text("LAMPIRAN 'A'", W - mg - boxW / 2, y + 7, { align: 'center' })
+    doc.setLineWidth(0.3)
+
+    // BORANG text BELOW the box
+    doc.setFontSize(7); doc.setFont('helvetica', 'normal')
+    doc.text('BORANG JPJKK/KSS/004/22', W - mg - boxW / 2, y + boxH + 4, { align: 'center' })
+
+    // ── Centred header — full page width ──
+    const cx2 = W / 2
+    doc.setFontSize(10); doc.setFont('helvetica', 'bold')
+    doc.text('KOR SUKARELAWAN SIMPANAN POLIS SISWA/SISWI (KOR SUKSIS)', cx2, y + 7, { align: 'center' })
+
+    y += 13
+    const uni = `UNIVERSITI : ${cfg.universiti || ''}`
+    doc.setFontSize(9)
+    doc.text(uni, cx2, y, { align: 'center' })
+    const uniW = doc.getTextWidth(uni)
+    doc.line(cx2 - uniW / 2, y + 0.8, cx2 + uniW / 2, y + 0.8)
+
+    y += 6
+    const kon = `KONTINJEN : ${cfg.kontinjen || ''}`
+    doc.text(kon, cx2, y, { align: 'center' })
+    const konW = doc.getTextWidth(kon)
+    doc.line(cx2 - konW / 2, y + 0.8, cx2 + konW / 2, y + 0.8)
+
+    y += 6
+    doc.setFontSize(9)
+    doc.text(`TUNTUTAN ELAUN PENUGASAN / LATIHAN BAGI BULAN : ${bulan} ${tahun}`, cx2, y, { align: 'center' })
+
+    // ── Student info block ──
+    y += 8
+    doc.setFontSize(8.5)
+    const lx = mg, rx = W / 2 + 2
+
+    const boldVal = (label, value, x, yy) => {
+      doc.setFont('helvetica', 'bold')
+      doc.text(label + ' :', x, yy)
+      doc.setFont('helvetica', 'normal')
+      doc.text(value, x + doc.getTextWidth(label + ' :') + 2, yy)
+    }
+
+    boldVal('PANGKAT / NO.', p.noMatrik || '', lx, y)
+    boldVal('NO. KAD PENGENALAN', p.noIc || '', rx, y)
+
+    y += 6
+    boldVal('NAMA', p.nama || '', lx, y)
+
+    y += 6
+    boldVal('DAERAH', cfg.daerah || '', lx, y)
+    const bankStr = p.noAkaun ? `${p.noAkaun} (${p.namaBank || ''})` : '—'
+    boldVal('NAMA DAN NO.AKAUN BANK', bankStr, rx, y)
+
+    y += 7
+
+    // ── Table ──
+    // Col indices: 0=BIL 1=TARIKH 2=MULA 3=TAMAT 4=JENIS TUGAS 5=SD MASUK 6=SD KELUAR 7=JUMLAH JAM 8=KADAR 9=ELAUN
+    const cols = [9, 22, 15, 15, 52, 16, 16, 22, 20, 24]
+    const tW   = cols.reduce((a, b) => a + b, 0)
+    const scale = usableW / tW
+    const cw   = cols.map(c => +(c * scale).toFixed(3))
+    // fix rounding so total = usableW exactly
+    cw[cw.length - 1] = usableW - cw.slice(0, -1).reduce((a, b) => a + b, 0)
+
+    const tX = mg
+    const rH = 8, hdrH = 14, sumRH = rH * 1.6
+
+    // Table header definition + helper
+    const hdrs = ['BIL','TARIKH','MULA','TAMAT','JENIS TUGAS','SD\nMASUK','SD\nKELUAR','JUMLAH\nJAM\nBERTUGAS','KADAR\nELAUN\nSEJAM','ELAUN\nPENUGASAN']
+    const drawTableHeader = (yy) => {
+      doc.setFillColor(230, 230, 230)
+      doc.rect(tX, yy, usableW, hdrH, 'FD')
+      doc.setFontSize(6.5); doc.setFont('helvetica', 'bold')
+      let hx = tX
+      cw.forEach((w, i) => {
+        doc.rect(hx, yy, w, hdrH)
+        const lines = hdrs[i].split('\n')
+        const step = hdrH / (lines.length + 1)
+        lines.forEach((ln, li) => doc.text(ln, hx + w / 2, yy + step * (li + 1) + 0.5, { align: 'center' }))
+        hx += w
+      })
+      return yy + hdrH
+    }
+
+    // First header draw
+    let cx = tX
+    y = drawTableHeader(y)
+
+    // Data rows — with automatic page break
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5)
+    const pageBottomMargin = H - mg - 2  // leave margin before bottom
+    sesi.forEach((s, idx) => {
+      // Check if next row + summary rows fit; if not, new page
+      if (y + rH > pageBottomMargin) {
+        doc.addPage()
+        y = mg
+        y = drawTableHeader(y)
+        doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5)
+      }
+      cx = tX
+      const elaun = s.jumlahJam * kadar
+      const vals = [
+        `${idx + 1}.`,
+        formatTarikh(s.tarikh),
+        `${s.masaMula || ''} HRS`,
+        `${s.masaTamat || ''} HRS`,
+        s.jenisTugas || '',
+        s.sdMasuk || '',
+        s.sdKeluar || '',
+        `${s.jumlahJam} JAM`,
+        `RM ${kadar}`,
+        `RM ${elaun}`
+      ]
+      cw.forEach((w, i) => {
+        doc.rect(cx, y, w, rH)
+        const leftAlign = i === 4
+        const xp = leftAlign ? cx + 2 : cx + w / 2
+        const txt = leftAlign ? doc.splitTextToSize(vals[i], w - 3)[0] : vals[i]
+        doc.text(String(txt || ''), xp, y + rH / 2 + 1.5, { align: leftAlign ? 'left' : 'center' })
+        cx += w
+      })
+      y += rH
+    })
+
+    // If summary rows won't fit, push to new page
+    if (y + sumRH * 2 > pageBottomMargin) {
+      doc.addPage()
+      y = mg
+    }
+
+    // ── Summary rows ──
+    // Row A: cols 0-6 merged "JUMLAH JAM PENUGASAN" | col 7: totalJam JAM | col 8: "JUMLAH\nELAUN RM" | col 9: RM kadar
+    // Row B: cols 0-6 merged "JUMLAH JAM DITUNTUT"  | col 7: totalJam JAM | col 8: "JUMLAH ELAUN\nDITUNTUT RM" | col 9: totalElaun
+    // cols 0-5 (BIL..SD MASUK) are left as individual empty cells, only col 6 starts the merge visually
+    // Actually: label text centered across cols 0-6, each col still drawn individually
+
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(7)
+    const wMerge = cw.slice(0, 7).reduce((a, b) => a + b, 0)  // BIL → SD KELUAR
+    const wJam   = cw[7]   // JUMLAH JAM BERTUGAS
+    const wKadar = cw[8]   // KADAR ELAUN SEJAM
+    const wElaun = cw[9]   // ELAUN PENUGASAN
+
+    // Label centred across cols 5-6 (SD MASUK + SD KELUAR) only
+    const xSdMasuk = tX + cw.slice(0, 5).reduce((a, b) => a + b, 0)
+    const wSdCols  = cw[5] + cw[6]
+
+    // Row A — cols 0-4 individual empty, cols 5-6 merged with label
+    cx = tX
+    for (let i = 0; i < 5; i++) { doc.rect(cx, y, cw[i], sumRH); cx += cw[i] }
+    doc.rect(cx, y, wSdCols, sumRH)  // merged SD MASUK + SD KELUAR
+    doc.setFontSize(7)
+    doc.text('JUMLAH JAM PENUGASAN', xSdMasuk + wSdCols / 2, y + sumRH / 2 + 1.5, { align: 'center' })
+    cx += wSdCols
+    // col 7: actual attendance hours
+    doc.rect(cx, y, wJam, sumRH)
+    doc.text(`${totalJam} JAM`, cx + wJam / 2, y + sumRH / 2 + 1.5, { align: 'center' })
+    cx += wJam
+    // col 8: JUMLAH / ELAUN RM (two lines)
+    doc.rect(cx, y, wKadar, sumRH)
+    doc.setFontSize(6.5)
+    doc.text('JUMLAH', cx + wKadar / 2, y + sumRH / 2 - 2, { align: 'center' })
+    doc.text('ELAUN RM', cx + wKadar / 2, y + sumRH / 2 + 3, { align: 'center' })
+    cx += wKadar
+    // col 9: RM kadar
+    doc.rect(cx, y, wElaun, sumRH)
+    doc.setFontSize(7.5)
+    doc.text(`RM ${kadar}`, cx + wElaun / 2, y + sumRH / 2 + 1.5, { align: 'center' })
+    y += sumRH
+
+    // Row B — same structure
+    cx = tX
+    for (let i = 0; i < 5; i++) { doc.rect(cx, y, cw[i], sumRH); cx += cw[i] }
+    doc.rect(cx, y, wSdCols, sumRH)  // merged SD MASUK + SD KELUAR
+    doc.setFontSize(7)
+    doc.text('JUMLAH JAM DITUNTUT', xSdMasuk + wSdCols / 2, y + sumRH / 2 + 1.5, { align: 'center' })
+    cx += wSdCols
+    // col 7: capped hours (max 48)
+    doc.rect(cx, y, wJam, sumRH)
+    doc.text(`${jamDibayar} JAM`, cx + wJam / 2, y + sumRH / 2 + 1.5, { align: 'center' })
+    cx += wJam
+    // col 8: JUMLAH ELAUN / DITUNTUT RM
+    doc.rect(cx, y, wKadar, sumRH)
+    doc.setFontSize(6.5)
+    doc.text('JUMLAH ELAUN', cx + wKadar / 2, y + sumRH / 2 - 2, { align: 'center' })
+    doc.text('DITUNTUT RM', cx + wKadar / 2, y + sumRH / 2 + 3, { align: 'center' })
+    cx += wKadar
+    // col 9: RM totalElaun (same size as data rows)
+    doc.rect(cx, y, wElaun, sumRH)
+    doc.setFontSize(7.5)
+    doc.text(`RM ${totalElaun}`, cx + wElaun / 2, y + sumRH / 2 + 1.5, { align: 'center' })
+    y += sumRH
+
+    // ── Signatures — add new page if not enough space ──
+    const sigBlockH = 45  // approx height needed for signature section
+    if (y + sigBlockH > H - mg) {
+      doc.addPage()
+      y = mg
+    } else {
+      y += 7
+    }
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5)
+    const sigW = usableW / 3
+
+    const tarikhAkhir = hari
+
+    const sigs = [
+      {
+        top: ['Saya mengaku menjalankan penugasan / latihan', 'Pada bulan tersebut adalah benar'],
+        bot: ['Tandatangan yang menuntut', `Tarikh :   ${tarikhAkhir}`]
+      },
+      {
+        top: ['Saya telah menyemak pemeriksaan dan dapati tuntutan', 'Jam penugasan / latihan tersebut adalah benar'],
+        bot: ['Nama :', 'Jawatan :', `Tarikh :   ${tarikhAkhir}`]
+      },
+      {
+        top: ['Saya mengesahkan tuntutan penugasan /', 'Latihan tersebut adalah BENAR'],
+        bot: ['Nama :', 'Jawatan :', `Tarikh :   ${tarikhAkhir}`]
+      }
+    ]
+    sigs.forEach((s, i) => {
+      const sx = mg + sigW * i
+      s.top.forEach((line, li) => doc.text(line, sx + 1, y + li * 5))
+      doc.setLineWidth(0.3)
+      doc.line(sx + 1, y + 15, sx + sigW - 4, y + 15)
+      s.bot.forEach((line, li) => doc.text(line, sx + 1, y + 18 + li * 5))
+    })
+
+    const filename = `LampiranA_${(p.nama || 'pelajar').replace(/\s+/g, '_')}_${bulan}_${tahun}.pdf`
+    doc.save(filename)
+  }
+
+  renderPelajarList()
+</script>
+</body>
+</html>

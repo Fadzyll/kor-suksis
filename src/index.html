@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="ms">
 <head>
+<script>if(sessionStorage.getItem('suksis_session')!=='1'){document.documentElement.style.visibility='hidden';location.replace('login.html')}</script>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Dashboard — KOR SUKSIS</title>
@@ -116,13 +117,16 @@
 
 <script type="module">
   import { renderSidebar, initSidebar } from './js/sidebar.js'
-  import { Tetapan, Stats } from './js/db.js'
+  import { Tetapan, Stats, dbReady } from './js/db.js'
   import { toast } from './js/ui.js'
   import { guardPage, logout } from './js/auth.js'
   guardPage()
 
   document.getElementById('sidebar-container').innerHTML = renderSidebar('dashboard')
   initSidebar(logout)
+
+  ;(async () => {
+  await dbReady()
 
   // Show which database is active
   const IS_TAURI = '__TAURI_INTERNALS__' in window
@@ -140,18 +144,16 @@
     dbAlert.style.display = 'flex'
   }
 
-  // Load stats
-  function loadStats() {
-    const s = Stats.get()
+  async function loadStats() {
+    const s = await Stats.getAsync()
     document.getElementById('stat-pelajar').textContent  = s.jumlahPelajar
     document.getElementById('stat-latihan').textContent  = s.jumlahLatihan
     document.getElementById('stat-kelompok').textContent = s.jumlahKelompok
     document.getElementById('stat-kadar').textContent    = 'RM ' + s.kadarElaun
   }
 
-  // Load config
-  function loadCfg() {
-    const t = Tetapan.get()
+  async function loadCfg() {
+    const t = await Tetapan.getAsync()
     document.getElementById('cfg-universiti').value = t.universiti || ''
     document.getElementById('cfg-kontinjen').value  = t.kontinjen  || ''
     document.getElementById('cfg-daerah').value     = t.daerah     || ''
@@ -159,7 +161,6 @@
     document.getElementById('cfg-skuad').value      = t.skuad      || ''
   }
 
-  // Save config
   window.saveCfg = function() {
     Tetapan.save({
       universiti: document.getElementById('cfg-universiti').value.trim().toUpperCase(),
@@ -174,6 +175,7 @@
 
   loadCfg()
   loadStats()
+  })()
 </script>
 </body>
 </html>

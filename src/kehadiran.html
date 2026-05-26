@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="ms">
 <head>
+<script>if(sessionStorage.getItem('suksis_session')!=='1'){document.documentElement.style.visibility='hidden';location.replace('login.html')}</script>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Kehadiran — KOR SUKSIS</title>
@@ -42,7 +43,7 @@
 
 <script type="module">
   import { renderSidebar, initSidebar } from './js/sidebar.js'
-  import { Pelajar, Latihan, Kehadiran, Tetapan } from './js/db.js'
+  import { Pelajar, Latihan, Kehadiran, Tetapan, dbReady } from './js/db.js'
   import { toast, bulanOptions, currentBulan, currentTahun, formatTarikh, getDaysInMonth } from './js/ui.js'
   import { jsPDF } from 'jspdf'
   import { guardPage } from './js/auth.js'
@@ -51,17 +52,22 @@
   document.getElementById('sidebar-container').innerHTML = renderSidebar('kehadiran')
   initSidebar()
 
+  ;(async () => {
+  await dbReady()
+
   const bulanSel = document.getElementById('att-bulan')
   const tahunSel = document.getElementById('att-tahun')
   bulanSel.innerHTML = bulanOptions(currentBulan())
   tahunSel.value = currentTahun()
 
-  window.renderKehadiran = function() {
+  window.renderKehadiran = async function() {
     const bulan = bulanSel.value
     const tahun = tahunSel.value
-    const sesi  = Latihan.getByBulan(bulan, tahun)
-    const semua = Pelajar.getAll()
-    const cfg   = Tetapan.get()
+    const [sesi, semua, cfg] = await Promise.all([
+      Latihan.getByBulanAsync(bulan, tahun),
+      Pelajar.getAllAsync(),
+      Tetapan.getAsync()
+    ])
     const content = document.getElementById('kehadiran-content')
 
     if (!sesi.length && !semua.length) {
@@ -82,18 +88,28 @@
       return
     }
 
-    // Total attendance summary
-    let totalHadir = 0
-    sesi.forEach(s => { totalHadir += Kehadiran.countBySesi(s.id) })
+    // Pre-fetch all hadir counts and per-pelajar hadir status
+    const hadirCounts = {}
+    for (const s of sesi) {
+      hadirCounts[s.id] = await Kehadiran.countBySesiAsync(s.id)
+    }
+    const hadirMap = {}
+    for (const s of sesi) {
+      hadirMap[s.id] = {}
+      for (const p of semua) {
+        hadirMap[s.id][p.id] = await Kehadiran.isHadirAsync(p.id, s.id)
+      }
+    }
+
     document.getElementById('att-summary').textContent =
       `${sesi.length} sesi · ${semua.length} pelajar`
 
     content.innerHTML = sesi.map(s => {
-      const hadirCount = Kehadiran.countBySesi(s.id)
+      const hadirCount = hadirCounts[s.id]
       const elaun = s.jumlahJam * (cfg.kadar || 8)
 
       const rows = semua.map(p => {
-        const hadir = Kehadiran.isHadir(p.id, s.id)
+        const hadir = hadirMap[s.id][p.id]
         return `
         <div class="att-row">
           <div>
@@ -147,27 +163,27 @@
     }).join('')
   }
 
-  window.toggleHadir = function(pelajarId, latihanId, checked) {
-    Kehadiran.set(pelajarId, latihanId, checked)
-    // Update badge count
-    const sesi = document.getElementById('kehadiran-content')
+  window.toggleHadir = async function(pelajarId, latihanId, checked) {
+    await Kehadiran.set(pelajarId, latihanId, checked)
     renderKehadiran()
   }
 
-  window.tandaiSemua = function(latihanId, checked) {
-    const semua = Pelajar.getAll()
-    semua.forEach(p => Kehadiran.set(p.id, latihanId, checked))
+  window.tandaiSemua = async function(latihanId, checked) {
+    const semua = await Pelajar.getAllAsync()
+    for (const p of semua) await Kehadiran.set(p.id, latihanId, checked)
     renderKehadiran()
     toast(checked ? 'Semua pelajar ditandai hadir!' : 'Semua kehadiran dibatalkan!')
   }
 
   // ── Jana PDF Rekod Kehadiran ──────────────────────────────────────────────
-  window.janaRekodKehadiran = function() {
+  window.janaRekodKehadiran = async function() {
     const bulan = bulanSel.value
     const tahun = tahunSel.value
-    const sesi  = Latihan.getByBulan(bulan, tahun)
-    const cfg   = Tetapan.get()
-    const kelompokList = Pelajar.getKelompokList()
+    const [sesi, cfg, kelompokList] = await Promise.all([
+      Latihan.getByBulanAsync(bulan, tahun),
+      Tetapan.getAsync(),
+      Pelajar.getKelompokListAsync()
+    ])
 
     if (!sesi.length) { toast('Tiada sesi latihan untuk bulan ini.', 'error'); return }
     if (!kelompokList.length) { toast('Tiada pelajar didaftarkan.', 'error'); return }
@@ -193,9 +209,9 @@
     const W = 297, H = 210
     const mg = 8
 
-    // Column widths: BIL=8, NAMA=42, days 1-31 each equal share of remainder
+    // Column widths: BIL=8, NAMA=55, days 1-31 each equal share of remainder
     const bilW  = 8
-    const namaW = 42
+    const namaW = 55
     const usableW = W - mg * 2
     const dayColW = parseFloat(((usableW - bilW - namaW) / 31).toFixed(3))
 
@@ -205,8 +221,8 @@
 
     let pageNum = 0
 
-    kelompokList.forEach((kel, ki) => {
-      const members = Pelajar.getByKelompok(kel)
+    for (const [ki, kel] of kelompokList.entries()) {
+      const members = await Pelajar.getByKelompokAsync(kel)
       if (!members.length) return
 
       if (pageNum > 0) doc.addPage()
@@ -268,7 +284,7 @@
       doc.setFont('helvetica', 'normal')
       const pageBottom = H - mg
 
-      members.forEach((p, idx) => {
+      for (const [idx, p] of members.entries()) {
         if (y + rowH > pageBottom) {
           doc.addPage()
           y = mg
@@ -300,12 +316,12 @@
         // NAMA cell — wrap long names
         doc.rect(tX + bilW, y, namaW, rowH)
         doc.setFontSize(6)
-        const namaLines = doc.splitTextToSize(p.nama || '', namaW - 2)
+        const namaLines = doc.splitTextToSize(p.nama || '', namaW - 4)
         if (namaLines.length === 1) {
-          doc.text(namaLines[0], tX + bilW + 1.5, y + rowH / 2 + 1.5)
+          doc.text(namaLines[0], tX + bilW + 2, y + rowH / 2 + 1.5)
         } else {
           const lineH = rowH / namaLines.length
-          namaLines.forEach((ln, li) => doc.text(ln, tX + bilW + 1.5, y + lineH * (li + 1)))
+          namaLines.forEach((ln, li) => doc.text(ln, tX + bilW + 2, y + lineH * (li + 1)))
         }
         doc.setFontSize(6.5)
 
@@ -317,7 +333,10 @@
 
           const sesiIds = dayToSesi[d]
           if (sesiIds) {
-            const attended = sesiIds.some(sid => Kehadiran.isHadir(p.id, sid))
+            let attended = false
+            for (const sid of sesiIds) {
+              if (await Kehadiran.isHadirAsync(p.id, sid)) { attended = true; break }
+            }
             if (attended) {
               doc.setFont('helvetica', 'bold')
               doc.setFontSize(7)
@@ -329,18 +348,55 @@
         }
 
         y += rowH
-      })
+      }
 
       // Bottom border line
       doc.setDrawColor(0)
       doc.line(tX, y, tX + tableW, y)
-    })
+    }
 
-    doc.save(`Rekod_Kehadiran_${bulan}_${tahun}.pdf`)
+    const pdfFilename = `Rekod_Kehadiran_${bulan}_${tahun}.pdf`
+    const IS_TAURI = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window
+    const IS_CAPACITOR = typeof window !== 'undefined' && 'Capacitor' in window
+    if (IS_TAURI) {
+      try {
+        const { save } = await import('@tauri-apps/plugin-dialog')
+        const { writeFile } = await import('@tauri-apps/plugin-fs')
+        const path = await save({
+          filters: [{ name: 'PDF', extensions: ['pdf'] }],
+          defaultPath: pdfFilename
+        })
+        if (path) await writeFile(path, new Uint8Array(doc.output('arraybuffer')))
+      } catch (e) {
+        console.error('Tauri PDF save failed, falling back', e)
+        _blobDownload(doc, pdfFilename)
+      }
+    } else if (IS_CAPACITOR) {
+      await _capacitorSavePdf(doc, pdfFilename)
+    } else {
+      doc.save(pdfFilename)
+    }
     toast('PDF Rekod Kehadiran berjaya dijana!')
   }
 
+  async function _capacitorSavePdf(doc, filename) {
+    const { Filesystem, Directory } = await import('@capacitor/filesystem')
+    const { Share } = await import('@capacitor/share')
+    const base64 = doc.output('datauristring').split(',')[1]
+    const result = await Filesystem.writeFile({
+      path: filename,
+      data: base64,
+      directory: Directory.Cache,
+    })
+    await Share.share({
+      title: filename,
+      url: result.uri,
+      dialogTitle: 'Simpan atau kongsi PDF',
+    })
+  }
+
   renderKehadiran()
+  })()
 </script>
 </body>
 </html>

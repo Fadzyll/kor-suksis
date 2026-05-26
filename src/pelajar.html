@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="ms">
 <head>
+<script>if(sessionStorage.getItem('suksis_session')!=='1'){document.documentElement.style.visibility='hidden';location.replace('login.html')}</script>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Pelajar — KOR SUKSIS</title>
@@ -72,7 +73,7 @@
       </div>
 
       <!-- Table -->
-      <div class="card">
+      <div class="card card-table">
         <div class="table-wrap">
           <table>
             <thead>
@@ -101,7 +102,7 @@
       Edit Pelajar
       <button class="modal-close" onclick="closeModal('modal-edit')">×</button>
     </div>
-    <div class="form-grid" style="grid-template-columns:1fr 1fr">
+    <div class="form-grid">
       <div class="field"><label>Nama Penuh</label><input type="text" id="edit-nama"></div>
       <div class="field"><label>No. IC</label><input type="text" id="edit-ic"></div>
       <div class="field"><label>Pangkat / No.</label><input type="text" id="edit-matrik"></div>
@@ -131,7 +132,7 @@
 
 <script type="module">
   import { renderSidebar, initSidebar } from './js/sidebar.js'
-  import { Pelajar } from './js/db.js'
+  import { Pelajar, dbReady } from './js/db.js'
   import { toast } from './js/ui.js'
   import { guardPage } from './js/auth.js'
   guardPage()
@@ -139,14 +140,17 @@
   document.getElementById('sidebar-container').innerHTML = renderSidebar('pelajar')
   initSidebar()
 
+  ;(async () => {
+  await dbReady()
+
   // ── Render table ──
-  window.renderTable = function() {
+  window.renderTable = async function() {
     const filter = document.getElementById('filter-kelompok').value
-    let list = Pelajar.getAll()
+    let list = await Pelajar.getAllAsync()
+    const kelompokList = await Pelajar.getKelompokListAsync()
     if (filter) list = list.filter(p => p.kelompok === filter)
 
     // Update filter options
-    const kelompokList = Pelajar.getKelompokList()
     const sel = document.getElementById('filter-kelompok')
     const current = sel.value
     sel.innerHTML = '<option value="">Semua Kelompok</option>' +
@@ -163,6 +167,12 @@
         </div></td></tr>`
       return
     }
+    // Get kelompok counts async
+    const kelompokCounts = {}
+    for (const k of kelompokList) {
+      const members = await Pelajar.getByKelompokAsync(k)
+      kelompokCounts[k] = members.length
+    }
     tbody.innerHTML = list.map(p => `
       <tr>
         <td><strong>${p.nama}</strong></td>
@@ -170,7 +180,7 @@
         <td><span class="badge badge-blue">${p.noMatrik || ''}</span></td>
         <td>
           <span class="badge badge-gold">${p.kelompok || '—'}</span>
-          <small style="color:var(--text3);margin-left:4px">${Pelajar.getByKelompok(p.kelompok).length}/5</small>
+          <small style="color:var(--text3);margin-left:4px">${kelompokCounts[p.kelompok] || 0}/5</small>
         </td>
         <td style="font-size:12px">${p.noAkaun ? p.noAkaun + '<br><small>' + p.namaBank + '</small>' : '—'}</td>
         <td>
@@ -183,7 +193,7 @@
   }
 
   // ── Add ──
-  window.tambahPelajar = function() {
+  window.tambahPelajar = async function() {
     const nama   = document.getElementById('p-nama').value.trim().toUpperCase()
     const noIc   = document.getElementById('p-ic').value.trim()
     const noMatrik = document.getElementById('p-matrik').value.trim().toUpperCase()
@@ -196,7 +206,7 @@
       toast('Sila isi nama, no. IC, pangkat/no. dan kelompok.', 'error')
       return
     }
-    const semasa = Pelajar.getByKelompok(kelompok)
+    const semasa = await Pelajar.getByKelompokAsync(kelompok)
     if (semasa.length >= 5) {
       toast(`${kelompok} sudah penuh (5/5 ahli). Sila gunakan kelompok lain.`, 'error')
       return
@@ -259,6 +269,7 @@
   }
 
   renderTable()
+  })()
 </script>
 </body>
 </html>

@@ -45,7 +45,10 @@ export function isLoggedIn() {
 
 export function guardPage() {
   if (!isLoggedIn()) {
+    document.documentElement.style.visibility = 'hidden'
     window.location.replace('login.html')
+  } else {
+    document.documentElement.style.visibility = ''
   }
 }
 

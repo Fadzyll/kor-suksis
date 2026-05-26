@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="ms">
 <head>
+<script>if(sessionStorage.getItem('suksis_session')!=='1'){document.documentElement.style.visibility='hidden';location.replace('login.html')}</script>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Kelompok — KOR SUKSIS</title>
@@ -42,7 +43,7 @@
 
 <script type="module">
   import { renderSidebar, initSidebar } from './js/sidebar.js'
-  import { Pelajar, Latihan, Kehadiran, Tetapan } from './js/db.js'
+  import { Pelajar, Latihan, Kehadiran, Tetapan, dbReady } from './js/db.js'
   import { toast, bulanOptions, currentBulan, currentTahun, getDaysInMonth } from './js/ui.js'
   import { guardPage } from './js/auth.js'
   guardPage()
@@ -50,18 +51,19 @@
   document.getElementById('sidebar-container').innerHTML = renderSidebar('kelompok')
   initSidebar()
 
+  ;(async () => {
+  await dbReady()
+
   const bulanSel = document.getElementById('kel-bulan')
   const tahunSel = document.getElementById('kel-tahun')
   bulanSel.innerHTML = bulanOptions(currentBulan())
   tahunSel.value = currentTahun()
 
-  window.renderKelompok = function() {
+  window.renderKelompok = async function() {
     const bulan = bulanSel.value
     const tahun = tahunSel.value
-    const sesi  = Latihan.getByBulan(bulan, tahun)
-    const cfg   = Tetapan.get()
     const content = document.getElementById('kelompok-content')
-    const kelompokList = Pelajar.getKelompokList()
+    const kelompokList = await Pelajar.getKelompokListAsync()
 
     if (!kelompokList.length) {
       content.innerHTML = `<div class="empty">
@@ -73,16 +75,18 @@
     }
 
     let grandJam = 0, grandElaun = 0, grandPelajar = 0
+    const cards = []
 
-    const cards = kelompokList.map(kel => {
-      const members = Pelajar.getByKelompok(kel)
+    for (const kel of kelompokList) {
+      const members = await Pelajar.getByKelompokAsync(kel)
       let kelJam = 0, kelElaun = 0
 
-      const rows = members.map(p => {
-        const { totalJam, totalElaun, layak } = Kehadiran.hitungElaun(p.id, bulan, tahun)
+      const rows = []
+      for (const p of members) {
+        const { totalJam, totalElaun, layak } = await Kehadiran.hitungElaunAsync(p.id, bulan, tahun)
         kelJam   += totalJam
         kelElaun += totalElaun
-        return `<tr>
+        rows.push(`<tr>
           <td>
             <strong>${p.nama}</strong>
             ${!layak && totalJam > 0 ? '<span style="margin-left:6px;font-size:11px;color:#f87171;font-weight:500">Tidak layak (< 24 jam)</span>' : ''}
@@ -94,14 +98,14 @@
           <td style="text-align:right;font-weight:600;font-family:'IBM Plex Mono',monospace;${!layak ? 'color:#f87171' : ''}">
             ${layak ? 'RM ' + totalElaun.toFixed(2) : '—'}
           </td>
-        </tr>`
-      }).join('')
+        </tr>`)
+      }
 
       grandJam   += kelJam
       grandElaun += kelElaun
       grandPelajar += members.length
 
-      return `
+      cards.push(`
       <div class="kelompok-card">
         <div class="kelompok-header">
           <div class="kelompok-name">${kel}</div>
@@ -119,13 +123,13 @@
               <th style="text-align:center">Jumlah Jam</th>
               <th style="text-align:right">Jumlah Elaun</th>
             </tr></thead>
-            <tbody>${rows}</tbody>
+            <tbody>${rows.join('')}</tbody>
           </table>
         </div>
-      </div>`
-    }).join('')
+      </div>`)
+    }
 
-    content.innerHTML = cards
+    content.innerHTML = cards.join('')
 
     // Grand total stats
     document.getElementById('grand-total-row').style.display = 'block'
@@ -139,6 +143,7 @@
 
 
   renderKelompok()
+  })()
 </script>
 </body>
 </html>

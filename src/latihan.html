@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="ms">
 <head>
+<script>if(sessionStorage.getItem('suksis_session')!=='1'){document.documentElement.style.visibility='hidden';location.replace('login.html')}</script>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Latihan — KOR SUKSIS</title>
@@ -30,7 +31,7 @@
         <div class="form-grid">
           <div class="field">
             <label>Tarikh *</label>
-            <input type="date" id="l-tarikh">
+            <input type="date" id="l-tarikh" placeholder="YYYY-MM-DD">
           </div>
           <div class="field">
             <label>Masa Mula (HRS) *</label>
@@ -84,7 +85,7 @@
       </div>
 
       <!-- Table -->
-      <div class="card">
+      <div class="card card-table">
         <div class="table-wrap">
           <table>
             <thead>
@@ -116,10 +117,10 @@
       Edit Sesi Latihan
       <button class="modal-close" onclick="closeModal('modal-edit')">×</button>
     </div>
-    <div class="form-grid" style="grid-template-columns:1fr 1fr">
+    <div class="form-grid">
       <div class="field">
         <label>Tarikh</label>
-        <input type="date" id="edit-tarikh">
+        <input type="date" id="edit-tarikh" placeholder="YYYY-MM-DD">
       </div>
       <div class="field">
         <label>Jenis Tugas</label>
@@ -176,13 +177,16 @@
 
 <script type="module">
   import { renderSidebar, initSidebar } from './js/sidebar.js'
-  import { Latihan } from './js/db.js'
+  import { Latihan, dbReady } from './js/db.js'
   import { toast, bulanOptions, currentBulan, currentTahun, formatTarikh } from './js/ui.js'
   import { guardPage } from './js/auth.js'
   guardPage()
 
   document.getElementById('sidebar-container').innerHTML = renderSidebar('latihan')
   initSidebar()
+
+  ;(async () => {
+  await dbReady()
 
   // Set defaults
   document.getElementById('l-bulan').innerHTML = bulanOptions(currentBulan())
@@ -208,12 +212,12 @@
   }
 
   // ── Render table ──
-  window.renderTable = function() {
+  window.renderTable = async function() {
     const filter = document.getElementById('filter-bulan').value
-    let list = Latihan.getAll()
+    let list = await Latihan.getAllAsync()
 
     // Update filter options
-    const bulanList = Latihan.getBulanList()
+    const bulanList = await Latihan.getBulanListAsync()
     const sel = document.getElementById('filter-bulan')
     const current = sel.value
     sel.innerHTML = '<option value="">Semua Bulan</option>' +
@@ -350,6 +354,7 @@
   }
 
   renderTable()
+  })()
 </script>
 </body>
 </html>

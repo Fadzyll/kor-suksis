@@ -17,67 +17,72 @@ const IS_TAURI = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in windo
 // ── SQLite bootstrap (Tauri only) ─────────────────────────────────────────────
 
 let _db = null  // Tauri Database instance
+let _dbInitPromise = null  // single shared init promise
 
-async function _initDb() {
-  if (!IS_TAURI || _db) return
-  try {
-    const { default: Database } = await import('@tauri-apps/plugin-sql')
-    _db = await Database.load('sqlite:suksis.db')
-    await _db.execute(`
-      CREATE TABLE IF NOT EXISTS pelajar (
-        id         INTEGER PRIMARY KEY,
-        nama       TEXT NOT NULL,
-        no_ic      TEXT,
-        no_matrik  TEXT,
-        jawatan    TEXT,
-        kelompok   TEXT,
-        no_akaun   TEXT,
-        nama_bank  TEXT,
-        created_at TEXT
-      )
-    `)
-    await _db.execute(`
-      CREATE TABLE IF NOT EXISTS latihan (
-        id          INTEGER PRIMARY KEY,
-        tarikh      TEXT,
-        masa_mula   TEXT,
-        masa_tamat  TEXT,
-        jenis_tugas TEXT,
-        sd_masuk    TEXT,
-        sd_keluar   TEXT,
-        jumlah_jam  REAL,
-        bulan       TEXT,
-        tahun       INTEGER
-      )
-    `)
-    await _db.execute(`
-      CREATE TABLE IF NOT EXISTS kehadiran (
-        id          INTEGER PRIMARY KEY,
-        pelajar_id  INTEGER,
-        latihan_id  INTEGER,
-        hadir       INTEGER DEFAULT 0,
-        UNIQUE(pelajar_id, latihan_id)
-      )
-    `)
-    await _db.execute(`
-      CREATE TABLE IF NOT EXISTS tetapan (
-        id           INTEGER PRIMARY KEY DEFAULT 1,
-        universiti   TEXT DEFAULT 'UNIVERSITI MALAYSIA SABAH',
-        kontinjen    TEXT DEFAULT 'IBUPEJABAT POLIS KONTINJEN SABAH',
-        daerah       TEXT DEFAULT 'KOTA KINABALU SABAH',
-        kadar_elaun  REAL DEFAULT 8,
-        skuad        TEXT DEFAULT ''
-      )
-    `)
-    await _db.execute(`ALTER TABLE tetapan ADD COLUMN skuad TEXT DEFAULT ''`).catch(() => {})
-    await _db.execute(`INSERT OR IGNORE INTO tetapan (id) VALUES (1)`)
-  } catch (e) {
-    console.error('SQLite init failed, falling back to localStorage', e)
-    _db = null
-  }
+function _initDb() {
+  if (!IS_TAURI) return Promise.resolve()
+  if (_dbInitPromise) return _dbInitPromise
+  _dbInitPromise = (async () => {
+    try {
+      const { default: Database } = await import('@tauri-apps/plugin-sql')
+      _db = await Database.load('sqlite:suksis.db')
+      await _db.execute(`
+        CREATE TABLE IF NOT EXISTS pelajar (
+          id         INTEGER PRIMARY KEY,
+          nama       TEXT NOT NULL,
+          no_ic      TEXT,
+          no_matrik  TEXT,
+          jawatan    TEXT,
+          kelompok   TEXT,
+          no_akaun   TEXT,
+          nama_bank  TEXT,
+          created_at TEXT
+        )
+      `)
+      await _db.execute(`
+        CREATE TABLE IF NOT EXISTS latihan (
+          id          INTEGER PRIMARY KEY,
+          tarikh      TEXT,
+          masa_mula   TEXT,
+          masa_tamat  TEXT,
+          jenis_tugas TEXT,
+          sd_masuk    TEXT,
+          sd_keluar   TEXT,
+          jumlah_jam  REAL,
+          bulan       TEXT,
+          tahun       INTEGER
+        )
+      `)
+      await _db.execute(`
+        CREATE TABLE IF NOT EXISTS kehadiran (
+          id          INTEGER PRIMARY KEY,
+          pelajar_id  INTEGER,
+          latihan_id  INTEGER,
+          hadir       INTEGER DEFAULT 0,
+          UNIQUE(pelajar_id, latihan_id)
+        )
+      `)
+      await _db.execute(`
+        CREATE TABLE IF NOT EXISTS tetapan (
+          id           INTEGER PRIMARY KEY DEFAULT 1,
+          universiti   TEXT DEFAULT 'UNIVERSITI MALAYSIA SABAH',
+          kontinjen    TEXT DEFAULT 'IBUPEJABAT POLIS KONTINJEN SABAH',
+          daerah       TEXT DEFAULT 'KOTA KINABALU SABAH',
+          kadar_elaun  REAL DEFAULT 8,
+          skuad        TEXT DEFAULT ''
+        )
+      `)
+      await _db.execute(`ALTER TABLE tetapan ADD COLUMN skuad TEXT DEFAULT ''`).catch(() => {})
+      await _db.execute(`INSERT OR IGNORE INTO tetapan (id) VALUES (1)`)
+    } catch (e) {
+      console.error('SQLite init failed, falling back to localStorage', e)
+      _db = null
+    }
+  })()
+  return _dbInitPromise
 }
 
-// Call at module load — non-blocking; sets _db when ready
+// Kick off init at module load
 if (IS_TAURI) _initDb()
 
 // ── localStorage helpers (web fallback) ───────────────────────────────────────
@@ -428,6 +433,7 @@ export const Kehadiran = {
 
 export const Backup = {
   async export() {
+    await dbReady()
     const [pelajar, latihan, kehadiran, tetapan] = await Promise.all([
       Pelajar.getAllAsync(),
       Latihan.getAllAsync(),
@@ -473,6 +479,7 @@ export const Backup = {
       const reader = new FileReader()
       reader.onload = async (e) => {
         try {
+          await dbReady()
           const data = JSON.parse(e.target.result)
           if (!data.pelajar || !data.latihan) {
             reject(new Error('Fail backup tidak sah.')); return
@@ -520,6 +527,7 @@ export const Backup = {
   },
 
   async clear() {
+    await dbReady()
     if (_db) {
       await _db.execute('DELETE FROM kehadiran')
       await _db.execute('DELETE FROM latihan')
@@ -562,5 +570,5 @@ export const Stats = {
 // ── Expose init for pages that need to await DB ready ────────────────────────
 
 export async function dbReady() {
-  if (IS_TAURI && !_db) await _initDb()
+  if (IS_TAURI) await _initDb()
 }

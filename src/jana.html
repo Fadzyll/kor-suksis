@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="ms">
 <head>
+<script>if(sessionStorage.getItem('suksis_session')!=='1'){document.documentElement.style.visibility='hidden';location.replace('login.html')}</script>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Jana Lampiran A — KOR SUKSIS</title>
@@ -57,14 +58,17 @@
 
 <script type="module">
   import { renderSidebar, initSidebar } from './js/sidebar.js'
-  import { Pelajar, Kehadiran, Tetapan } from './js/db.js'
+  import { Pelajar, Kehadiran, Tetapan, dbReady } from './js/db.js'
   import { toast, bulanOptions, currentBulan, currentTahun, formatTarikh } from './js/ui.js'
   import { guardPage } from './js/auth.js'
-  guardPage()
   import { jsPDF } from 'jspdf'
+  guardPage()
 
   document.getElementById('sidebar-container').innerHTML = renderSidebar('jana')
   initSidebar()
+
+  ;(async () => {
+  await dbReady()
 
   const bulanSel = document.getElementById('jana-bulan')
   const tahunSel = document.getElementById('jana-tahun')
@@ -84,10 +88,10 @@
   bulanSel.addEventListener('change', updateDefaultTarikh)
   tahunSel.addEventListener('change', updateDefaultTarikh)
 
-  function renderPelajarList() {
+  async function renderPelajarList() {
     const bulan = bulanSel.value
     const tahun = tahunSel.value
-    const list = Pelajar.getAll()
+    const list = await Pelajar.getAllAsync()
     const container = document.getElementById('jana-pelajar-list')
     if (!list.length) {
       container.innerHTML = '<div class="empty"><p>Tiada pelajar didaftarkan</p></div>'
@@ -98,25 +102,31 @@
       if (!kelompokMap[p.kelompok]) kelompokMap[p.kelompok] = []
       kelompokMap[p.kelompok].push(p)
     })
-    container.innerHTML = Object.entries(kelompokMap).map(([kel, members]) => `
-      <div style="margin-bottom:14px">
-        <div style="font-size:11px;font-weight:600;color:var(--text3);text-transform:uppercase;letter-spacing:.06em;margin-bottom:6px">${kel}</div>
-        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px">
-          ${members.map(p => {
-            const { totalJam, layak } = Kehadiran.hitungElaun(p.id, bulan, tahun)
-            return `
-            <label style="display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid ${layak ? 'var(--border)' : 'var(--red-bg)'};border-radius:var(--radius);cursor:pointer;background:var(--surface);opacity:${layak ? '1' : '0.6'};transition:border-color .15s"
-              onmouseover="this.style.borderColor='${layak ? 'var(--blue)' : '#f87171'}'" onmouseout="this.style.borderColor='${layak ? 'var(--border)' : 'var(--red-bg)'}'">
-              <input type="checkbox" class="att-check jana-check" data-id="${p.id}" data-layak="${layak}" ${layak ? 'checked' : ''}>
-              <div>
-                <div style="font-size:13px;font-weight:500">${p.nama}</div>
-                <div style="font-size:11px;color:var(--text3)">${p.noMatrik} · ${p.kelompok}</div>
-                <div style="font-size:11px;color:${layak ? '#4ade80' : '#f87171'};margin-top:2px">${totalJam} jam ${layak ? '✓ Layak' : '✗ Tidak layak (< 24 jam)'}</div>
-              </div>
-            </label>`
-          }).join('')}
-        </div>
-      </div>`).join('')
+    const groupHtml = []
+    for (const [kel, members] of Object.entries(kelompokMap)) {
+      const memberHtml = []
+      for (const p of members) {
+        const { totalJam, layak } = await Kehadiran.hitungElaunAsync(p.id, bulan, tahun)
+        memberHtml.push(`
+          <label style="display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid ${layak ? 'var(--border)' : 'var(--red-bg)'};border-radius:var(--radius);cursor:pointer;background:var(--surface);opacity:${layak ? '1' : '0.6'};transition:border-color .15s"
+            onmouseover="this.style.borderColor='${layak ? 'var(--blue)' : '#f87171'}'" onmouseout="this.style.borderColor='${layak ? 'var(--border)' : 'var(--red-bg)'}'">
+            <input type="checkbox" class="att-check jana-check" data-id="${p.id}" data-layak="${layak}" ${layak ? 'checked' : ''}>
+            <div>
+              <div style="font-size:13px;font-weight:500">${p.nama}</div>
+              <div style="font-size:11px;color:var(--text3)">${p.noMatrik} · ${p.kelompok}</div>
+              <div style="font-size:11px;color:${layak ? '#4ade80' : '#f87171'};margin-top:2px">${totalJam} jam ${layak ? '✓ Layak' : '✗ Tidak layak (< 24 jam)'}</div>
+            </div>
+          </label>`)
+      }
+      groupHtml.push(`
+        <div style="margin-bottom:14px">
+          <div style="font-size:11px;font-weight:600;color:var(--text3);text-transform:uppercase;letter-spacing:.06em;margin-bottom:6px">${kel}</div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px">
+            ${memberHtml.join('')}
+          </div>
+        </div>`)
+    }
+    container.innerHTML = groupHtml.join('')
   }
 
   bulanSel.addEventListener('change', renderPelajarList)
@@ -133,18 +143,18 @@
     const ttdDate = ttdVal ? new Date(ttdVal) : new Date()
     const bulanNames = ['JANUARI','FEBRUARI','MAC','APRIL','MEI','JUN','JULAI','OGOS','SEPTEMBER','OKTOBER','NOVEMBER','DISEMBER']
     const hari    = `${ttdDate.getUTCDate()} ${bulanNames[ttdDate.getUTCMonth()]} ${ttdDate.getUTCFullYear()}`
-    const cfg     = Tetapan.get()
+    const cfg     = await Tetapan.getAsync()
     const selected = [...document.querySelectorAll('.jana-check:checked')].map(c => parseInt(c.dataset.id))
 
     if (!selected.length) { toast('Sila pilih sekurang-kurangnya seorang pelajar.', 'error'); return }
 
     let count = 0, skipped = 0
     for (const id of selected) {
-      const p = Pelajar.getById(id)
+      const p = await Pelajar.getByIdAsync(id)
       if (!p) continue
-      const { sesiHadir, totalJam, jamDibayar, totalElaun, layak } = Kehadiran.hitungElaun(id, bulan, tahun)
+      const { sesiHadir, totalJam, jamDibayar, totalElaun, layak } = await Kehadiran.hitungElaunAsync(id, bulan, tahun)
       if (!layak) { skipped++; continue }
-      generateLampiranA(p, bulan, tahun, hari, sesiHadir, totalJam, jamDibayar, totalElaun, cfg)
+      await generateLampiranA(p, bulan, tahun, hari, sesiHadir, totalJam, jamDibayar, totalElaun, cfg)
       count++
       await new Promise(r => setTimeout(r, 300))
     }
@@ -152,7 +162,7 @@
     if (skipped) toast(`${skipped} pelajar dilangkau (jam kehadiran kurang daripada 24 jam).`, 'error')
   }
 
-  function generateLampiranA(p, bulan, tahun, hari, sesi, totalJam, jamDibayar, totalElaun, cfg) {
+  async function generateLampiranA(p, bulan, tahun, hari, sesi, totalJam, jamDibayar, totalElaun, cfg) {
     const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' })
     const W = 297, H = 210, mg = 14
     const kadar = cfg.kadar || 8
@@ -393,10 +403,53 @@
     })
 
     const filename = `LampiranA_${(p.nama || 'pelajar').replace(/\s+/g, '_')}_${bulan}_${tahun}.pdf`
-    doc.save(filename)
+    savePdf(doc, filename)
+  }
+
+  async function savePdf(doc, filename) {
+    const IS_TAURI = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window
+    const IS_CAPACITOR = typeof window !== 'undefined' && 'Capacitor' in window
+
+    if (IS_TAURI) {
+      try {
+        const { save } = await import('@tauri-apps/plugin-dialog')
+        const { writeFile } = await import('@tauri-apps/plugin-fs')
+        const path = await save({
+          filters: [{ name: 'PDF', extensions: ['pdf'] }],
+          defaultPath: filename
+        })
+        if (path) {
+          await writeFile(path, new Uint8Array(doc.output('arraybuffer')))
+        }
+      } catch (e) {
+        console.error('Tauri PDF save failed, falling back', e)
+        _blobDownload(doc, filename)
+      }
+    } else if (IS_CAPACITOR) {
+      await _capacitorSavePdf(doc, filename)
+    } else {
+      doc.save(filename)
+    }
+  }
+
+  async function _capacitorSavePdf(doc, filename) {
+    const { Filesystem, Directory } = await import('@capacitor/filesystem')
+    const { Share } = await import('@capacitor/share')
+    const base64 = doc.output('datauristring').split(',')[1]
+    const result = await Filesystem.writeFile({
+      path: filename,
+      data: base64,
+      directory: Directory.Cache,
+    })
+    await Share.share({
+      title: filename,
+      url: result.uri,
+      dialogTitle: 'Simpan atau kongsi PDF',
+    })
   }
 
   renderPelajarList()
+  })()
 </script>
 </body>
 </html>

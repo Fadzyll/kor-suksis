@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="ms">
 <head>
+<script>if(sessionStorage.getItem('suksis_session')!=='1'){document.documentElement.style.visibility='hidden';location.replace('login.html')}</script>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Backup & Restore — KOR SUKSIS</title>
@@ -108,7 +109,7 @@
 
 <script type="module">
   import { renderSidebar, initSidebar } from './js/sidebar.js'
-  import { Backup, Stats } from './js/db.js'
+  import { Backup, Stats, dbReady } from './js/db.js'
   import { toast } from './js/ui.js'
   import { guardPage } from './js/auth.js'
   guardPage()
@@ -116,10 +117,13 @@
   document.getElementById('sidebar-container').innerHTML = renderSidebar('backup')
   initSidebar()
 
+  ;(async () => {
+  await dbReady()
+
   let pendingImportFile = null
 
-  function loadStats() {
-    const s = Stats.get()
+  async function loadStats() {
+    const s = await Stats.getAsync()
     document.getElementById('export-stats').innerHTML = `
       <div style="display:flex;gap:10px;flex-wrap:wrap">
         <span class="badge badge-blue">${s.jumlahPelajar} pelajar</span>
@@ -128,8 +132,8 @@
       </div>`
   }
 
-  window.doExport = function() {
-    Backup.export()
+  window.doExport = async function() {
+    await Backup.export()
     toast('Backup berjaya dieksport!')
   }
 
@@ -169,7 +173,7 @@
       try {
         await Backup.import(pendingImportFile)
         closeModal('modal-import')
-        loadStats()
+        await loadStats()
         toast('Data berjaya diimport!')
         document.getElementById('import-file').value = ''
         document.getElementById('import-preview').style.display = 'none'
@@ -183,10 +187,10 @@
 
   window.clearAllData = function() {
     document.getElementById('modal-clear').classList.add('open')
-    document.getElementById('confirm-clear-btn').onclick = () => {
-      Backup.clear()
+    document.getElementById('confirm-clear-btn').onclick = async () => {
+      await Backup.clear()
       closeModal('modal-clear')
-      loadStats()
+      await loadStats()
       toast('Semua data telah dipadam.')
     }
   }
@@ -196,6 +200,7 @@
   }
 
   loadStats()
+  })()
 </script>
 </body>
 </html>

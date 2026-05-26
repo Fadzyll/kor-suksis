@@ -89,6 +89,14 @@ body {
   height: 100vh;
   z-index: 50;
   transition: transform 0.28s cubic-bezier(0.4, 0, 0.2, 1);
+  /* Hidden by default on all screens, desktop override below */
+  transform: translateX(-100%);
+}
+/* Desktop: always visible */
+@media (min-width: 769px) {
+  .sidebar { transform: translateX(0); }
+  .topbar { display: none !important; }
+  .content { margin-left: var(--sidebar-w); padding-top: 0; }
 }
 
 .sidebar-logo {
@@ -227,7 +235,7 @@ body {
 /* ── Main content ── */
 .content {
   flex: 1;
-  margin-left: var(--sidebar-w);
+  margin-left: var(--sidebar-w); /* desktop default — overridden to 0 on mobile */
   min-height: 100vh;
   display: flex;
   flex-direction: column;
@@ -363,9 +371,22 @@ body {
 
 /* ── Table ── */
 .table-wrap {
-  overflow-x: auto; margin-top: 4px;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  margin-top: 4px;
   border-radius: var(--radius);
   border: 1px solid var(--border);
+}
+/* Card that only contains a table — remove side padding so table scrolls edge-to-edge */
+.card-table {
+  padding-left: 0;
+  padding-right: 0;
+}
+.card-table .table-wrap {
+  border-radius: 0;
+  border-left: none;
+  border-right: none;
+  margin-top: 0;
 }
 table { width: 100%; border-collapse: collapse; font-size: 13px; }
 thead tr { background: var(--surface2); }
@@ -572,17 +593,15 @@ tr:hover td { background: var(--blue-bg); }
 }
 
 /* ── Responsive — tablet ── */
-@media (max-width: 900px) {
+@media (max-width: 900px) and (min-width: 769px) {
   .page { padding: 20px 20px 32px; }
 }
 
 /* ── Responsive — mobile ── */
-@media (max-width: 640px) {
+@media (max-width: 768px) {
   .topbar { display: flex; }
 
   .sidebar {
-    transform: translateX(-100%);
-    top: 0;
     box-shadow: 4px 0 24px rgba(0,0,0,0.25);
   }
   .sidebar.open { transform: translateX(0); }
@@ -590,16 +609,53 @@ tr:hover td { background: var(--blue-bg); }
   .content {
     margin-left: 0;
     padding-top: var(--topbar-h);
+    min-width: 0;
   }
   .layout { flex-direction: row; }
 
-  .page { padding: 16px 14px 32px; }
+  .page { padding: 16px 12px 32px; }
 
+  /* Cards — tighter padding on mobile */
+  .card { padding: 14px 12px; }
+
+  /* Forms — single column */
   .form-grid { grid-template-columns: 1fr; }
   .form-grid-2 { grid-template-columns: 1fr; }
+
+  /* Modal form grid — override any inline 1fr 1fr */
+  .modal .form-grid,
+  .modal [style*="grid-template-columns"] {
+    grid-template-columns: 1fr !important;
+  }
+  .modal { padding: 18px 14px; width: 96%; }
+
+  /* Full-width inputs */
+  .field input,
+  .field select,
+  .field textarea { font-size: 16px; } /* 16px prevents iOS/Android zoom on focus */
+
   .stats-row { grid-template-columns: 1fr 1fr; }
-  .btn-row { gap: 6px; }
-  .btn { padding: 9px 13px; font-size: 12px; }
+  .btn-row { gap: 6px; flex-wrap: wrap; }
+  .btn { padding: 9px 13px; font-size: 13px; }
+
+  /* Table — horizontally scrollable, never expands page */
+  .table-wrap {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    width: 100%;
+  }
+  table { min-width: max-content; width: max-content; font-size: 12px; }
+  th { padding: 8px 10px; font-size: 10px; white-space: nowrap; }
+  td { padding: 9px 10px; white-space: nowrap; }
+
+  /* Filter bar — stack on mobile */
+  .filter-bar { flex-wrap: wrap; gap: 8px; }
+  .filter-bar select { flex: 1; min-width: 0; }
+
   .att-row { grid-template-columns: 1fr 60px 60px 50px; font-size: 12px; }
   .toast { top: auto; bottom: 16px; right: 12px; left: 12px; min-width: unset; }
+
+  /* Page header tighter */
+  .page-title { font-size: 18px; }
+  .page-header { margin-bottom: 16px; padding-bottom: 12px; }
 }
